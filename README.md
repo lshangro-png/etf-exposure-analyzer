@@ -126,3 +126,10 @@ SEC_USER_AGENT="Your Name you@example.com" streamlit run app.py
 Holdings data © BlackRock, Inc., downloaded from ishares.com for educational,
 non-commercial use; raw files are not redistributed here (see `data/README.md`).
 Not investment advice.
+
+## More documentation
+
+- [`docs/final_verification.md`](docs/final_verification.md) — fresh-clone verification log
+- [`docs/video_script.md`](docs/video_script.md) — demo script for the course video
+- [`docs/self_assessment.md`](docs/self_assessment.md) — rubric self-assessment
+- [`docs/technical_guide_zh.md`](docs/technical_guide_zh.md) — technical walkthrough (Chinese)
