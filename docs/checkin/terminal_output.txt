@@ -1,0 +1,17 @@
+$ python scripts/load_summary.py
+ETF   as of      raw rows equities excluded equity wt max |w-rep|
+IVV   2026-12-04      511      505        6    99.82%     0.0050pp
+ITOT  2026-12-04     2423     2408       15    99.79%     0.0050pp
+IVW   2026-12-04      159      154        5    99.91%     0.0049pp
+
+Excluded rows by reason:
+  IVV   non_common_equity=1, non_equity_asset=5
+  ITOT  ambiguous_identifier=1, missing_identifier=9, non_equity_asset=5
+  IVW   non_equity_asset=5
+  warning [ITOT]: ticker SOC used for different securities ['SABLE OFFSHORE CLASS A', 'SRAX INC']; kept 'SABLE OFFSHORE CLASS A'
+
+Total equity holding records: 3067 across 3 ETFs; distinct securities: 2409
+
+$ python -m pytest -q
+...................                                                      [100%]
+19 passed in 0.04s

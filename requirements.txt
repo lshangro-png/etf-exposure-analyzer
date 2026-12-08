@@ -1,0 +1,2 @@
+# Check-in stage: the loader uses only the Python standard library.
+pytest>=8.0

@@ -1,0 +1,13 @@
+{
+  "provider": "iShares by BlackRock (official fund pages)",
+  "download_url_template": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId={portfolio_id}&userType=individual&component=holdings",
+  "note": "The download URL is the 'Detailed Holdings and Analytics' link on each fund's Holdings tab. Verified 2026-12-06.",
+  "funds": [
+    {"ticker": "IVV",  "name": "iShares Core S&P 500 ETF", "portfolio_id": 239726,
+     "product_url": "https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf"},
+    {"ticker": "ITOT", "name": "iShares Core S&P Total U.S. Stock Market ETF", "portfolio_id": 239724,
+     "product_url": "https://www.ishares.com/us/products/239724/ishares-core-sp-total-us-stock-market-etf"},
+    {"ticker": "IVW",  "name": "iShares S&P 500 Growth ETF", "portfolio_id": 239725,
+     "product_url": "https://www.ishares.com/us/products/239725/ishares-sp-500-growth-etf"}
+  ]
+}

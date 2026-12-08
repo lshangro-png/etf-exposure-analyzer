@@ -1,0 +1,17 @@
+Fixture Fund B (synthetic, ITOT-style layout without a Type column)
+Fund Holdings as of,"2026-12-03"
+Inception Date,"2004-01-20"
+Shares Outstanding,"500.00"
+Stock,"-"
+Bond,"-"
+Cash,"-"
+Other,"-"
+Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Notional Value,Quantity,Price,Location,Exchange,Currency,FX Rate,Market Currency,Accrual Date
+"xxx ","X CORP","Information Technology","Equity","2,000.00","20.00","2,000.00","20.00","100.00","United States","NASDAQ","USD","1.00","USD","-"
+"SOC","SABLE OFFSHORE","Energy","Equity","6,000.00","60.00","6,000.00","60.00","100.00","United States","NYSE","USD","1.00","USD","-"
+"SOC","SRAX INC","Information Technology","Equity","10.00","0.10","10.00","1.00","10.00","United States","NASDAQ","USD","1.00","USD","-"
+"-","SOME CO CVR","Health Care","Equity","5.00","0.05","5.00","1.00","5.00","United States","-","USD","1.00","USD","-"
+"BAD","BAD VALUE CO","Industrials","Equity","-","0.00","-","1.00","1.00","United States","NYSE","USD","1.00","USD","-"
+"VVV","V LTD","Energy","Equity","1,985.00","19.85","1,985.00","1.00","1,985.00","United States","NYSE","USD","1.00","USD","-"
+
+Disclaimer text, synthetic.

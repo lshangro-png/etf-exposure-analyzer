@@ -1,0 +1,18 @@
+Fixture Fund A (synthetic)
+Fund Holdings as of,"Dec 04, 2026"
+Inception Date,"Jan 01, 2000"
+Shares Outstanding,"1,000.00"
+Stock,"-"
+Bond,"-"
+Cash,"-"
+Other,"-"
+Ticker,Name,Type,Sector,Asset Class,Market Value,Notional Value,Quantity,Price,Location,Exchange,Currency,FX Rate,Market Currency,Accrual Date,Notional Weight,Market Weight
+"XXX","X CORP","EQUITY","Information Technology","Equity","1,000.00","1,000.00","10.00","100.00","United States","NASDAQ","USD","1.00","USD","-","10.00","10.00"
+"YYY","Y INC","EQUITY","Financials","Equity","3,000.00","3,000.00","30.00","100.00","United States","NYSE","USD","1.00","USD","-","30.00","30.00"
+"ZZZ","Z CO","EQUITY","Health Care","Equity","2,500.00","2,500.00","25.00","100.00","United States","NYSE","USD","1.00","USD","-","25.00","25.00"
+"ZZZ","Z CO","EQUITY","Health Care","Equity","2,500.00","2,500.00","25.00","100.00","United States","NYSE","USD","1.00","USD","-","25.00","25.00"
+"WWW/WS","W WARRANTS","WARRANT","Industrials","Equity","100.00","100.00","1.00","100.00","United States","NYSE","USD","1.00","USD","-","1.00","1.00"
+"USD","USD CASH","CASH","Cash and/or Derivatives","Cash","900.00","900.00","900.00","1.00","United States","-","USD","1.00","USD","-","9.00","9.00"
+"ESZ6","S&P500 EMINI DEC 26","INDEX","Cash and/or Derivatives","Futures","0.00","5,000.00","1.00","5,000.00","-","CME","USD","1.00","USD","-","50.00","-"
+
+The values shown herein are synthetic, for tests only.

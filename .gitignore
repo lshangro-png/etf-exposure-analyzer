@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+# Raw iShares files: kept out of git pending a decision on BlackRock's
+# redistribution terms. Run scripts/fetch_holdings.py to download them.
+data/raw/*.csv
