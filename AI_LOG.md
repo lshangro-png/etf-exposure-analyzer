@@ -91,3 +91,45 @@ treated as final; they will be updated after review.
   the repository.
 - **What I kept / changed in the model's code and text, and why:**
   [pending review]
+
+---
+
+## Session 4 — Claude Code: final project build
+
+- **Date:** 2026-12-08
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`) in Claude Code (desktop app)
+- **What I asked:** Build the whole final project on top of the check-in
+  code: forward/inverted indexes and baselines, portfolio exposure, overlap
+  and concentration metrics, more real iShares funds, a reproducible benchmark
+  (real and clearly labelled synthetic), a Streamlit dashboard, discriminating
+  tests and a falsification test, final SPEC/README, an investigation of an
+  SEC EDGAR / LLM extension, fresh-environment verification, a rubric
+  self-assessment and a video script. Mid-session I sent a detailed
+  proposal (two weight bases h and q, weighted overlap on q, top-1/5/10/20,
+  sector HHI, portfolio comparison, the 65/25/10 test example, an
+  exposure-based falsification line, suggested module layout).
+- **What the model produced:**
+  - Data: verified 15 more iShares product pages and download IDs (IVE, OEF,
+    IJH, IJR, IWB, IWF, IWD, IWR, IWM, IWV, USMV, QUAL, MTUM, DGRO, IYW);
+    three candidate IDs it tried returned other funds or errors and were
+    dropped. New snapshot: 18 funds as of 2026-12-07, 13,171 holdings. New
+    issues found: equity swaps in IJH/IJR (excluded as `non_common_equity`),
+    `ADRO` naming a company and its CVR.
+  - Code: `index.py`, `portfolio.py`, `overlap.py`, `concentration.py`,
+    `benchmark.py`, `fundamentals.py`, `app.py`, `scripts/run_benchmark.py`;
+    loader additions (Unknown sector, non-finite values, empty files,
+    exchange, `load_snapshot`).
+  - Tests: 153 passing, including `test_falsification.py`, `test_mutants.py`
+    (negative controls) and Streamlit `AppTest` smoke tests.
+  - Model-side corrections during the session (found by running code):
+    a float-tolerance bug in allocation validation (100.01 % rejected), a
+    test fixture that set the wrong sector, `add_etf` rebuilding the whole
+    record list (made incremental), and a wrong raw-row total in the SPEC
+    draft (18,457, corrected to the measured 13,373).
+  - Extension decision: SEC EDGAR deterministic fundamentals implemented and
+    unit-tested offline; live access needs a contact `SEC_USER_AGENT`
+    (www.sec.gov returned 403 to a generic agent), so the page is disabled by
+    default and labelled experimental. No LLM component was added: it would
+    need a paid key and a repeated-run agreement evaluation that could not be
+    done credibly.
+- **What I kept / changed, and why:** [pending review]

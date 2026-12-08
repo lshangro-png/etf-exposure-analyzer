@@ -102,3 +102,40 @@ def test_missing_header_raises(tmp_path):
     bad.write_text('Some Fund\nFund Holdings as of,"Dec 04, 2026"\nno header here\n')
     with pytest.raises(ValueError):
         load_ishares_csv(bad)
+
+
+def test_empty_file_raises(tmp_path):
+    f = tmp_path / "EMPTY_holdings.csv"
+    f.write_text("")
+    with pytest.raises(ValueError, match="empty"):
+        load_ishares_csv(f)
+
+
+def test_missing_required_column_raises(tmp_path):
+    f = tmp_path / "BAD_holdings.csv"
+    f.write_text('Fund\nFund Holdings as of,"Dec 04, 2026"\nTicker,Name,Sector\n"X","X","Tech"\n')
+    with pytest.raises(ValueError, match="missing required columns"):
+        load_ishares_csv(f)
+
+
+@pytest.mark.parametrize("text", ["inf", "-inf", "nan", "1e400"])
+def test_non_finite_numbers_are_treated_as_missing(text):
+    assert parse_number(text) is None
+
+
+def test_missing_sector_becomes_unknown_and_exchange_is_kept(tmp_path):
+    src = (FIX / "FUNDB_holdings.csv").read_text().replace('"VVV","V LTD","Energy"', '"VVV","V LTD","-"')
+    f = tmp_path / "FUNDC_holdings.csv"
+    f.write_text(src)
+    etf = load_ishares_csv(f)
+    assert etf.holdings["VVV"].sector == "Unknown"
+    assert etf.holdings["XXX"].exchange == "NASDAQ"
+
+
+def test_inf_market_value_row_is_excluded_not_kept_as_zero(tmp_path):
+    src = (FIX / "FUNDB_holdings.csv").read_text().replace('"1,985.00","19.85"', '"inf","19.85"')
+    f = tmp_path / "FUNDD_holdings.csv"
+    f.write_text(src)
+    etf = load_ishares_csv(f)
+    assert "VVV" not in etf.holdings
+    assert etf.report.excluded["invalid_market_value"] == 2

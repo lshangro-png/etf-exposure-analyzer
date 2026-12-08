@@ -2,25 +2,145 @@
   "IVV": {
     "ticker": "IVV",
     "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239726&userType=individual&component=holdings",
-    "downloaded_utc": "2026-12-06T19:01:30+00:00",
-    "bytes": 96207,
-    "sha256": "07bb60a36382823970f6c5ae195e98b9418dfe4b603ab23e432df182e6f1922e",
-    "as_of": "2026-12-04"
+    "downloaded_utc": "2026-12-08T21:33:56+00:00",
+    "bytes": 96197,
+    "sha256": "4f3d4028e81cc0f462547a6e1ba16ea96ec704e256c67aab962b38a983ed1e34",
+    "as_of": "2026-12-07"
   },
   "ITOT": {
     "ticker": "ITOT",
     "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239724&userType=individual&component=holdings",
-    "downloaded_utc": "2026-12-06T19:01:33+00:00",
-    "bytes": 386002,
-    "sha256": "f58e5645f7f943aa73b88952ab5e594301b0c075c17f20d53931b7acce265694",
-    "as_of": "2026-12-04"
+    "downloaded_utc": "2026-12-08T21:33:59+00:00",
+    "bytes": 386256,
+    "sha256": "bad5c89ee6e2ca59d55ebd3c55c37e7b8b370769e7074ff01b0711af344f3b17",
+    "as_of": "2026-12-07"
   },
   "IVW": {
     "ticker": "IVW",
     "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239725&userType=individual&component=holdings",
-    "downloaded_utc": "2026-12-06T19:01:34+00:00",
-    "bytes": 33089,
-    "sha256": "82b3ef572696cf945fa3ca9e20c72a49e0c038094926841e21beeea86b0fec25",
-    "as_of": "2026-12-04"
+    "downloaded_utc": "2026-12-08T21:34:01+00:00",
+    "bytes": 33086,
+    "sha256": "fb987df0a78a0a6a59b69a5f4dba5573e91fc5e3f2e59a170a2a749e81f70dea",
+    "as_of": "2026-12-07"
+  },
+  "IVE": {
+    "ticker": "IVE",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239728&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:03+00:00",
+    "bytes": 81450,
+    "sha256": "bcba93fb19f7c0169e0e6932aa10c83b29bc745411717f60e761d1c1e4e44540",
+    "as_of": "2026-12-07"
+  },
+  "OEF": {
+    "ticker": "OEF",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239723&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:05+00:00",
+    "bytes": 21399,
+    "sha256": "95a5c0c17b6046d4ca07da4968003306c7aa44aa706d5bd8b2acf97c586b130e",
+    "as_of": "2026-12-07"
+  },
+  "IJH": {
+    "ticker": "IJH",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239763&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:07+00:00",
+    "bytes": 79252,
+    "sha256": "e03d4a3d564f84bf39af488114f4ad3b6e35728b2fd388ce27db22af1f2145f9",
+    "as_of": "2026-12-07"
+  },
+  "IJR": {
+    "ticker": "IJR",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239774&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:09+00:00",
+    "bytes": 124611,
+    "sha256": "f599de3d9fca380285a3105843aad0181967d6233e7b759365613a4ea91cba1c",
+    "as_of": "2026-12-07"
+  },
+  "IWB": {
+    "ticker": "IWB",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239707&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:11+00:00",
+    "bytes": 182174,
+    "sha256": "0d0b30fbce9b3d1f3cfa31f8bfbe4c19774b90272a1c019a7e484a1517cb3643",
+    "as_of": "2026-12-07"
+  },
+  "IWF": {
+    "ticker": "IWF",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239706&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:13+00:00",
+    "bytes": 70931,
+    "sha256": "ad2a9263a817808cb95c00b2a425336316da32e27b15f543bae9047e4fc05249",
+    "as_of": "2026-12-07"
+  },
+  "IWD": {
+    "ticker": "IWD",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239708&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:15+00:00",
+    "bytes": 156321,
+    "sha256": "ff9ae9ed108334dfc51a40e4a387af4860c751fd1b98814a067aa0faf0a6fd14",
+    "as_of": "2026-12-07"
+  },
+  "IWR": {
+    "ticker": "IWR",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239718&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:17+00:00",
+    "bytes": 150010,
+    "sha256": "785c9f912596767935f1a9ed327af983803cf34de583b067b47894ddaca0c824",
+    "as_of": "2026-12-07"
+  },
+  "IWM": {
+    "ticker": "IWM",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239710&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:20+00:00",
+    "bytes": 320637,
+    "sha256": "9f23e988b9694e2af2978b10598ec789c46d61be9533e57386fe7b0871938cd3",
+    "as_of": "2026-12-07"
+  },
+  "IWV": {
+    "ticker": "IWV",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239714&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:22+00:00",
+    "bytes": 403271,
+    "sha256": "486562f593c2fea367819dce4797448316412d5abc55ede2d61c82c105097af6",
+    "as_of": "2026-12-07"
+  },
+  "USMV": {
+    "ticker": "USMV",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239695&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:24+00:00",
+    "bytes": 33529,
+    "sha256": "369611bc72e9ef548100c7ae357d760344ebd378850993880ff1a71f1a4a05e0",
+    "as_of": "2026-12-07"
+  },
+  "QUAL": {
+    "ticker": "QUAL",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=256101&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:25+00:00",
+    "bytes": 25245,
+    "sha256": "0443e8025b69fa11716b6ae97394bf475535651f62341a90363e7616dc8b6190",
+    "as_of": "2026-12-07"
+  },
+  "MTUM": {
+    "ticker": "MTUM",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=251614&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:27+00:00",
+    "bytes": 25346,
+    "sha256": "7e3f9f921fece82c8419ccf4149992e860e178b5bf8c6687213010ef9f727d38",
+    "as_of": "2026-12-07"
+  },
+  "DGRO": {
+    "ticker": "DGRO",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=264623&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:28+00:00",
+    "bytes": 67206,
+    "sha256": "fad18952a043942e5d7005f5637abe57a8e115b85f935720a6138ba1dff615be",
+    "as_of": "2026-12-07"
+  },
+  "IYW": {
+    "ticker": "IYW",
+    "url": "https://www.blackrock.com/varnish-api/blk-one01-product-data/product-data/api/v1/get-fund-document?appType=PRODUCT_PAGE&appSubType=ISHARES&targetSite=us-ishares&locale=en_US&portfolioId=239522&userType=individual&component=holdings",
+    "downloaded_utc": "2026-12-08T21:34:30+00:00",
+    "bytes": 30033,
+    "sha256": "4a834d5c7a1c56b885c68a256c3433ba434c1f81b5f7c124abf75f6de065da78",
+    "as_of": "2026-12-07"
   }
 }

@@ -1,2 +1,4 @@
-# Check-in stage: the loader uses only the Python standard library.
+# Core analysis uses only the Python standard library.
+# The dashboard and test suite need these (pandas and altair come with streamlit).
+streamlit>=1.40
 pytest>=8.0

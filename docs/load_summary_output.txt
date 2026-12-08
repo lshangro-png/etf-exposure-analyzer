@@ -1,0 +1,44 @@
+ETF   as of      raw rows equities excluded equity wt max |w-rep|
+IVV   2026-12-07      511      505        6    99.81%     0.0050pp
+ITOT  2026-12-07     2425     2409       16    99.78%     0.0050pp
+IVW   2026-12-07      159      154        5    99.90%     0.0050pp
+IVE   2026-12-07      441      435        6    99.69%     0.0050pp
+OEF   2026-12-07      105      101        4    99.74%     0.0050pp
+IJH   2026-12-07      419      400       19    99.77%     0.0050pp
+IJR   2026-12-07      677      602       75    98.55%     0.0050pp
+IWB   2026-12-07     1026     1020        6    99.74%     0.0050pp
+IWF   2026-12-07      376      372        4    99.79%     0.0050pp
+IWD   2026-12-07      871      867        4    99.66%     0.0050pp
+IWR   2026-12-07      827      819        8    99.68%     0.0050pp
+IWM   2026-12-07     1964     1952       12    99.66%     0.0050pp
+IWV   2026-12-07     2584     2573       11    99.79%     0.0050pp
+USMV  2026-12-07      179      174        5    99.75%     0.0050pp
+QUAL  2026-12-07      129      125        4    99.81%     0.0050pp
+MTUM  2026-12-07      129      125        4    99.75%     0.0050pp
+DGRO  2026-12-07      398      390        8    99.58%     0.0050pp
+IYW   2026-12-07      153      148        5    99.91%     0.0050pp
+
+Excluded rows by reason:
+  IVV   non_common_equity=1, non_equity_asset=5
+  ITOT  ambiguous_identifier=1, missing_identifier=10, non_equity_asset=5
+  IVW   non_equity_asset=5
+  IVE   non_equity_asset=6
+  OEF   non_equity_asset=4
+  IJH   non_common_equity=9, non_equity_asset=10
+  IJR   non_common_equity=66, non_equity_asset=9
+  IWB   non_equity_asset=6
+  IWF   non_equity_asset=4
+  IWD   non_equity_asset=4
+  IWR   non_equity_asset=8
+  IWM   ambiguous_identifier=1, missing_identifier=5, non_equity_asset=6
+  IWV   ambiguous_identifier=1, missing_identifier=5, non_equity_asset=5
+  USMV  non_equity_asset=5
+  QUAL  non_equity_asset=4
+  MTUM  non_equity_asset=4
+  DGRO  non_equity_asset=8
+  IYW   non_equity_asset=5
+  warning [ITOT]: ticker SOC used for different securities ['SABLE OFFSHORE CLASS A', 'SRAX INC']; kept 'SABLE OFFSHORE CLASS A'
+  warning [IWM]: ticker ADRO used for different securities ['CHINOOK THERAPEUTICS INC', 'CHINOOK THERAPEUTICS INC CVR']; kept 'CHINOOK THERAPEUTICS INC'
+  warning [IWV]: ticker ADRO used for different securities ['CHINOOK THERAPEUTICS INC', 'CHINOOK THERAPEUTICS INC CVR']; kept 'CHINOOK THERAPEUTICS INC'
+
+Total equity holding records: 13171 across 18 ETFs; distinct securities: 3031

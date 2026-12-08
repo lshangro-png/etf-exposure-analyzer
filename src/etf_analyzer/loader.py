@@ -18,7 +18,8 @@ Cleaning rules (each removed row is counted under a reason code; see SPEC.md):
 * ``non_common_equity``     -- a ``Type`` column exists and is not "EQUITY"
   (e.g. warrants).
 * ``missing_identifier``    -- ticker is empty or "-" (escrows, CVRs).
-* ``invalid_market_value``  -- market value missing, non-numeric or negative.
+* ``invalid_market_value``  -- market value missing, non-numeric, non-finite
+  or negative.
 * ``ambiguous_identifier``  -- the same ticker appears on rows with different
   security names inside one fund; the largest-market-value row is kept.
 
@@ -31,12 +32,14 @@ holdings show "0.00"); the rounded column is kept only as a cross-check.
 from __future__ import annotations
 
 import csv
+import math
 from datetime import date, datetime
 from pathlib import Path
 
 from .models import ETF, CleaningReport, Holding
 
 MISSING_TOKENS = {"", "-", "--", "n/a", "N/A"}
+UNKNOWN_SECTOR = "Unknown"
 WEIGHT_COLUMNS = ("Market Weight", "Weight (%)")
 REQUIRED_COLUMNS = ("Ticker", "Name", "Asset Class", "Market Value")
 # Reported weights are rounded to 0.01 percentage points, so a correct
@@ -48,7 +51,8 @@ def parse_number(text: str | None) -> float | None:
     """Convert an iShares numeric cell to float.
 
     Handles thousands separators ("1,234.50"), percent signs ("8.01%") and
-    missing markers ("-", ""). Returns ``None`` for missing or non-numeric.
+    missing markers ("-", ""). Returns ``None`` for missing, non-numeric or
+    non-finite ("inf", "nan") values.
     """
     if text is None:
         return None
@@ -56,9 +60,10 @@ def parse_number(text: str | None) -> float | None:
     if cleaned in MISSING_TOKENS:
         return None
     try:
-        return float(cleaned)
+        value = float(cleaned)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 def parse_as_of(text: str) -> date:
@@ -94,6 +99,8 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
     """
     path = Path(path)
     text = path.read_text(encoding="utf-8-sig")
+    if not text.strip():
+        raise ValueError(f"{path.name}: file is empty")
     lines = text.splitlines()
     meta_lines, header_idx = _split_sections(lines)
 
@@ -123,8 +130,8 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
     if total_mv <= 0:
         raise ValueError(f"{path.name}: total market value must be positive, got {total_mv}")
 
-    # ticker -> list of (name, sector, market_value, reported_weight_pct)
-    candidates: dict[str, list[tuple[str, str, float, float | None]]] = {}
+    # ticker -> list of (name, sector, market_value, reported_weight_pct, exchange)
+    candidates: dict[str, list[tuple[str, str, float, float | None, str]]] = {}
     for r in raw_rows:
         mv = parse_number(r["Market Value"])
         mv_for_report = mv if mv is not None else 0.0
@@ -142,8 +149,11 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
             report.exclude("invalid_market_value", mv_for_report)
             continue
         reported = parse_number(r[weight_col]) if weight_col else None
+        sector = r.get("Sector", "").strip()
+        if sector in MISSING_TOKENS:
+            sector = UNKNOWN_SECTOR
         candidates.setdefault(ticker, []).append(
-            (r["Name"].strip(), r.get("Sector", "").strip(), mv, reported)
+            (r["Name"].strip(), sector, mv, reported, r.get("Exchange", "").strip())
         )
 
     holdings: dict[str, Holding] = {}
@@ -152,7 +162,7 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
         if len(names) > 1:
             rows = sorted(rows, key=lambda x: x[2], reverse=True)
             kept_name = rows[0][0]
-            for name, _sector, mv, _rep in rows[1:]:
+            for name, _sector, mv, _rep, _exch in rows[1:]:
                 if name != kept_name:
                     report.exclude("ambiguous_identifier", mv)
             report.warnings.append(
@@ -167,7 +177,7 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
         reported = sum(reported_vals) if reported_vals else None
         holdings[ticker] = Holding(
             ticker=ticker, name=name, sector=sector, market_value=mv,
-            weight=mv / total_mv, reported_weight_pct=reported,
+            weight=mv / total_mv, reported_weight_pct=reported, exchange=rows[0][4],
         )
 
     diffs = [abs(100 * h.weight - h.reported_weight_pct)
@@ -205,3 +215,24 @@ def load_directory(directory: str | Path, tickers: list[str] | None = None) -> d
 def as_of_dates_consistent(etfs: dict[str, ETF]) -> bool:
     """True when every loaded fund reports the same holdings as-of date."""
     return len({e.as_of for e in etfs.values()}) <= 1
+
+
+def load_snapshot(root: str | Path) -> tuple[dict[str, ETF], list[dict], dict]:
+    """Load every fund listed in ``<root>/data/sources.json`` that has been
+    downloaded to ``<root>/data/raw``.
+
+    Returns (etfs in manifest order, manifest fund entries, fetch log). Funds
+    not yet downloaded are skipped; the caller decides how to report that.
+    """
+    import json
+
+    root = Path(root)
+    manifest = json.loads((root / "data" / "sources.json").read_text())
+    log_path = root / "data" / "raw" / "fetch_log.json"
+    log = json.loads(log_path.read_text()) if log_path.exists() else {}
+    etfs: dict[str, ETF] = {}
+    for fund in manifest["funds"]:
+        path = root / "data" / "raw" / f"{fund['ticker']}_holdings.csv"
+        if path.exists():
+            etfs[fund["ticker"]] = load_ishares_csv(path, fund["ticker"])
+    return etfs, manifest["funds"], log

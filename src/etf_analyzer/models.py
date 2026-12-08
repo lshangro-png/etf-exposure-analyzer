@@ -33,6 +33,8 @@ class Holding:
         * ``market_value`` is in USD and is ``>= 0``.
         * ``reported_weight_pct`` is the issuer's rounded percentage, kept
           only for validation; it may be ``None`` when the file shows "-".
+        * ``sector`` is the issuer's sector label, or "Unknown" when the file
+          leaves it blank or shows "-" (never inferred).
     """
 
     ticker: str
@@ -41,6 +43,7 @@ class Holding:
     market_value: float
     weight: float
     reported_weight_pct: float | None = None
+    exchange: str = ""
 
     def __post_init__(self) -> None:
         if not self.ticker or self.ticker != self.ticker.strip().upper():
@@ -103,6 +106,11 @@ class ETF:
     def equity_weight_total(self) -> float:
         """Sum of equity weights (fraction of fund total market value)."""
         return sum(h.weight for h in self.holdings.values())
+
+    @property
+    def equity_market_value(self) -> float:
+        """Sum of market value over kept equity holdings (USD)."""
+        return sum(h.market_value for h in self.holdings.values())
 
     @property
     def tickers(self) -> set[str]:

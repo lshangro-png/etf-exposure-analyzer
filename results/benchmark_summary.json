@@ -1,0 +1,42 @@
+{
+  "environment": {
+    "python": "3.13.9",
+    "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "processor": "arm",
+    "run_utc": "2026-12-08T21:45:33+00:00",
+    "seed": "507"
+  },
+  "repeats": 7,
+  "queries_per_workload": 200,
+  "quick": false,
+  "real_snapshot": {
+    "E": 18,
+    "N": 13171,
+    "U": 3031,
+    "as_of": [
+      "2026-12-07"
+    ]
+  },
+  "real_full": {
+    "build_seconds": 0.0015717499773018062,
+    "per_query_seconds": {
+      "inverted": 2.087498432956636e-07,
+      "probe": 1.481250219512731e-06,
+      "scan": 0.0004396702101803385
+    },
+    "break_even_queries_vs_probe": 1235.1666110892309,
+    "break_even_queries_vs_scan": 3.5765365547558146
+  },
+  "memory_real_full": {
+    "forward_index_bytes": 335952,
+    "inverted_index_bytes": 755608,
+    "flat_records_bytes": 822784
+  },
+  "update_real": {
+    "fund_added": "IWV",
+    "holdings_added": 2573,
+    "add_etf_seconds_median": 0.0006712080212309957,
+    "full_rebuild_seconds_median": 0.0015717499773018062
+  }
+}
