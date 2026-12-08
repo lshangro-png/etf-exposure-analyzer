@@ -9,7 +9,6 @@ p { margin: 0 0 5pt; text-align: left; }
 pre { font-family: Menlo, Consolas, monospace; font-size: 7.6pt; line-height: 1.25; background: #f4f4f4; border: 1px solid #ddd; padding: 6pt 7pt; margin: 4pt 0 5pt; white-space: pre-wrap; }
 code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; }
 a { color: #0b4f9c; text-decoration: none; }
-.pending { background: #fff3b0; }
 </style></head><body>
 <h1>SI 507 Capstone — Combined Proposal and Check-in</h1>
 <div class="sub">ETF Portfolio Exposure and Concentration Risk Analyzer</div>
@@ -18,7 +17,7 @@ a { color: #0b4f9c; text-decoration: none; }
 <p>My project asks whether holding several ETFs actually diversifies a portfolio, or whether overlapping underlying holdings create hidden concentration in the same stocks. The data are official holdings files from iShares, starting with IVV, ITOT and IVW (e.g. <a href="https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf">ishares.com/us/products/239726/ishares-core-sp-500-etf</a>), with plans to add more U.S. equity ETFs. I will build a forward index (ETF &rarr; stock &rarr; weight) and an inverted index (stock &rarr; ETF &rarr; weight), use sets for common holdings and Jaccard similarity, and compare the inverted index with a full scan of all holdings and with probing each ETF&rsquo;s dictionary. <b>Target grade: A.</b></p>
 
 <h2>2. Progress</h2>
-<p>Repository: <span class="pending">[REPOSITORY LINK — pending GitHub repo creation]</span>. The loader reads the three iShares files (holdings as of Dec 4, 2026), finds columns by name because the file layouts differ, drops cash, futures and rows without a usable ticker, and recomputes weights from market value because the published weights are rounded to two decimal places. Output of <code>python scripts/load_summary.py</code>:</p>
+<p>Repository: <a href="https://github.com/lshangro-png/etf-exposure-analyzer">https://github.com/lshangro-png/etf-exposure-analyzer</a>. The loader reads the three iShares files (holdings as of Dec 4, 2026), finds columns by name because the file layouts differ, drops cash, futures and rows without a usable ticker, and recomputes weights from market value because the published weights are rounded to two decimal places. Output of <code>python scripts/load_summary.py</code>:</p>
 <pre>ETF   as of      raw rows equities excluded equity wt max |w-rep|
 IVV   2026-12-04      511      505        6    99.82%     0.0050pp
 ITOT  2026-12-04     2423     2408       15    99.79%     0.0050pp
@@ -34,5 +33,5 @@ Total equity holding records: 3067 across 3 ETFs; distinct securities: 2409</pre
 <p>The first 19 pytest tests, on the cleaning rules, also pass (<code>19 passed in 0.04s</code>). Next: the indexes, the portfolio exposure calculation, and the Streamlit app.</p>
 
 <h2>3. Confirmation</h2>
-<p><span class="pending">[PENDING — the student inserts one confirmation statement here after reading the Final Deliverables document]</span></p>
+<p>&ldquo;I have read the Final Deliverables document, and I understand what the final submission must contain.&rdquo;</p>
 </body></html>
