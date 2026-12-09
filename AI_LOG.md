@@ -1,32 +1,46 @@
 # AI_LOG — build log of LLM use
 
-One entry per session in which an LLM was used. Items marked
-**[pending review]** need the student's own confirmation before they are
-treated as final; they will be updated after review.
+One entry per session in which an LLM was used. "What I kept / changed /
+why" entries are the student's own account. Items marked
+**[needs student confirmation]** are not yet confirmed and must not be read
+as fact.
+
+Who did what, in short: the student set the research direction, the scope
+decisions and the acceptance criteria; ChatGPT was a planning and review
+collaborator (Sessions 1 and 5); Claude Code wrote the code, tests and
+documents and ran every command and measurement (Sessions 2–4 and 6).
+No code was edited by hand outside these sessions as far as the git history
+shows (every commit was made through Claude Code); whether the student made
+any manual edits inside them is **[needs student confirmation]**.
 
 ---
 
-## Session 1 — ChatGPT: project scope and development prompt
+## Session 1 — ChatGPT: project planning
 
-- **Date:** [pending review — student to fill in the date(s)]
-- **Model:** ChatGPT [pending review — student to fill in the exact model]
+- **Date:** before 2026-12-06 **[needs student confirmation: exact date(s)]**
+- **Model:** ChatGPT **[needs student confirmation: exact model]**
 - **What I asked:** Discuss the scope of the ETF Portfolio Exposure and
   Concentration Risk Analyzer after the instructor's pre-proposal feedback,
   check it against the SI 507 rubric, and draft a detailed development prompt
   for a coding assistant.
-- **Who wrote what:** I wrote the overall approach for the project myself;
-  ChatGPT's role was to refine and polish my ideas into a complete written
-  proposal and development prompt.
-- **What I kept:** My own overall plan, as the basis of the proposal.
-- **What ChatGPT changed:** It refined, organized and improved the wording of
-  my plan so that it read as a complete proposal; it did not originate the
-  project direction.
-- **Why:** The ideas were mine; I used ChatGPT to make the proposal clearer
-  and more complete.
-- Known decision from this stage (stated by the student in the prompt for
-  Session 2): the instructor's optional suggestion of an API pipeline for
-  judging earnings reports was **not** included, because it is not required
-  and is outside the DS&A focus.
+- **Roles:** The research direction — look-through ETF exposure and hidden
+  concentration — was mine. ChatGPT acted as a planning collaborator: in
+  discussion with it I settled the data structures, the financial metrics,
+  the test plan and the project scope, and it helped write these up as the
+  proposal and the development prompt.
+- **What I kept:** The research direction on ETF look-through exposure and
+  concentration.
+- **What changed through the discussion:** The data structures, financial
+  metrics, testing approach and scope became concrete; earnings-report
+  analysis was made an optional extension rather than part of the core.
+- **Why:** I wanted a project with real financial use that also meets the
+  course's data-structures-and-algorithms requirements, with a controlled
+  scope.
+- Related decision (stated in my prompt for Session 2): the instructor's
+  optional idea of an API pipeline for judging earnings reports was **not**
+  put in the core, because it is not required and is outside the DS&A focus.
+  It later became the optional, experimental SEC EDGAR fundamentals page,
+  which uses no AI model (Session 4).
 
 ---
 
@@ -60,9 +74,13 @@ treated as final; they will be updated after review.
   - It read BlackRock's general website terms, which limit redistribution of
     site content to personal, non-commercial use; raw CSVs are therefore kept
     out of git by default pending the student's decision.
-- **What I kept:** [pending review]
-- **What I changed:** [pending review]
-- **Why:** [pending review]
+- **What I kept:** The official iShares data source, the modular cleaning
+  pipeline and the initial tests.
+- **What I changed:** Using the problems found in the real files — missing
+  values, ticker collisions and rounded weights — I had the cleaning rules
+  tightened and the weights recomputed from market value.
+- **Why:** Data quality directly determines the later exposure and
+  concentration results.
 
 ---
 
@@ -95,8 +113,13 @@ treated as final; they will be updated after review.
   statement "I have read the Final Deliverables document, and I understand
   what the final submission must contain."; I approved creating and pushing
   the repository.
-- **What I kept / changed in the model's code and text, and why:**
-  [pending review]
+- **What I kept:** The finished loading pipeline, its tests and the real
+  run results.
+- **What I changed:** The GitHub repository and the check-in PDF were
+  completed, and I decided not to store the raw iShares data in the
+  repository.
+- **Why:** So the instructor can open and reproduce the project, without
+  breaching the data's redistribution limits.
 
 ---
 
@@ -138,4 +161,91 @@ treated as final; they will be updated after review.
     default and labelled experimental. No LLM component was added: it would
     need a paid key and a repeated-run agreement evaluation that could not be
     done credibly.
-- **What I kept / changed, and why:** [pending review]
+- **What I kept:** The forward and inverted indexes, the three lookup
+  methods, the portfolio exposure analysis, the concentration metrics and the
+  Streamlit interface.
+- **What I changed:** Through the more detailed proposal sent mid-session I
+  fixed the calculation conventions of the financial metrics, the way the
+  algorithms are compared, the test cases and the final acceptance criteria,
+  and kept earnings analysis as a separate optional feature.
+- **Why:** To make the financial calculations correct, the algorithm tests
+  meaningful, and the project runnable without any extra API.
+- Later in the session I approved pushing the two final commits to the public
+  repository (pushed 2026-12-08, commit `0c64615`).
+
+---
+
+## Session 5 — ChatGPT: final code review
+
+- **Date:** 2026-12-09
+- **Model:** ChatGPT **[needs student confirmation: exact model]**
+- **Task:** Review the public GitHub repository against the course rubric:
+  code quality, likely problems, and room to simplify.
+- **What I kept:** The existing core features, the modular architecture and
+  the algorithm comparison.
+- **Suggested changes:** Check ticker collisions, correct the complexity
+  statements, reduce repeated computation, complete AI_LOG, and check whether
+  the fundamentals module really works.
+- **Why:** The project was essentially complete, so correctness, readability
+  and reproducibility mattered more than new features.
+
+---
+
+## Session 6 — Claude Code: final changes and verification
+
+- **Date:** 2026-12-09
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`) in Claude Code (desktop app)
+- **What I asked:** Act on the Session 5 review (final code review,
+  refactoring and submission audit), then a usability and explainability
+  review of the Streamlit app for readers without a finance background, then
+  a product-value review: evaluate every feature, keep useful ones, flag
+  rather than make product-level removals. No new major features, no pushing
+  without my approval.
+- **What the model found and changed** (details in SPEC v1.1):
+  - *Bug — security identity:* `ADRO` is the Chinook Therapeutics shares in
+    IWM/IWV but the Chinook CVR in ITOT; the index added them together as one
+    security and counted them as overlap. New rule: ticker + canonical name
+    (spelling differences removed); different canonical names across funds
+    are split into `TICKER~NAME` keys everywhere (indexes, exposure, overlap,
+    lookup, counts). Inside one fund, harmless spelling variants are now
+    merged instead of excluded. Distinct securities: 3,031 → 3,032.
+  - *Allocation tolerance:* totals within 100 % ± 0.01 were used unscaled, so
+    up to 0.01 % of the portfolio could leak into or out of the "residual".
+    Accepted totals are now divided by themselves; the residual is purely the
+    funds' non-equity part.
+  - *Invariants:* `Portfolio.allocations` and the index's public dictionaries
+    were mutable despite documented invariants; they are now read-only views,
+    and `Portfolio` validates itself on construction. Removing the last fund
+    and replacing a fund are tested.
+  - *Complexity and evidence:* SPEC §3.4 rewritten (exposure table cost
+    includes the shared exposure pass and sort; weighted overlap with and
+    without normalisation; incremental updates vs the flat B1 records). The
+    exposure-table workload is now measured end to end instead of being
+    derived from per-lookup medians: 2.15 ms (index) vs 6.33 ms (probe) vs
+    968 ms (scan) for the default portfolio — the index's lead over probing
+    is 2–3×, smaller than the earlier derived estimate (~7×). The update
+    benchmark now compares `add_etf` with a full `HoldingsIndex` rebuild
+    (2.80 ms vs 11.86 ms) instead of with the inverted index alone.
+  - *Refactoring:* each fund normalised once per overlap matrix; one set
+    intersection per pair; one sort shared by all top-N figures; HHI reused
+    for effective holdings; exposure ranking and sectors cached per analyzer;
+    Streamlit results cached per input instead of recomputed on every rerun.
+  - *Tests:* `test_mutants.py` now swaps each wrong version into the
+    production code and runs the real known-answer tests (previously it
+    checked copies of the assertions); new `test_identity.py`,
+    `test_insights.py`, boundary tests for the tolerance, read-only and
+    empty-index tests, and app tests for split tickers, empty selections and
+    the overlap matrix. Offline GitHub Actions workflow added.
+  - *App:* plain-English introduction, tooltips for every metric, method and
+    limitations in expanders, deterministic findings generated from computed
+    numbers (`insights.py`, no AI model), a "how the three methods find a
+    stock" section and the measured exposure-table chart on the benchmark
+    page; a Stock Lookup chooser for split tickers.
+  - *Fundamentals:* still not verified against live SEC responses (that would
+    need my contact details as `SEC_USER_AGENT`); kept experimental, off by
+    default, and labelled as not yet live-verified.
+- **Verification:** see `docs/final_verification.md` (fresh clone, download,
+  tests, benchmark, app).
+- **What I kept / changed / why:** **[needs student confirmation — to be
+  written by the student after reviewing these changes]**
+

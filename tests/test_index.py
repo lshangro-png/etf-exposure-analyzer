@@ -75,3 +75,25 @@ def test_security_info_uses_largest_weight_holder(ab_index):
 def test_empty_index_rejected():
     with pytest.raises(ValueError):
         HoldingsIndex({})
+
+
+def test_public_views_are_read_only(ab_index):
+    with pytest.raises(TypeError):
+        ab_index.forward["A"]["X"] = 1.0
+    with pytest.raises(TypeError):
+        ab_index.inverted["X"]["A"] = 1.0
+    with pytest.raises(TypeError):
+        ab_index.inverted["NEW"] = {}
+    assert isinstance(ab_index.records, tuple)
+
+
+def test_removing_every_fund_leaves_an_empty_consistent_index(ab_index):
+    ab_index.remove_etf("A")
+    assert ab_index.holders("Y") == {} and ab_index.holders("X") == {"B": 0.8}
+    ab_index.remove_etf("b")                     # input normalised
+    assert (ab_index.num_etfs, ab_index.num_records, ab_index.num_securities) == (0, 0, 0)
+    assert ab_index.holders("X") == ab_index.holders_probe("X") == ab_index.holders_scan("X") == {}
+    with pytest.raises(KeyError):
+        ab_index.remove_etf("A")
+    ab_index.add_etf(make_etf("C", {"X": 1.0}))  # usable again after being emptied
+    assert ab_index.holders("X") == {"C": 1.0}

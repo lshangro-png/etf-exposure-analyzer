@@ -3,31 +3,42 @@
 Terminology (also used in SPEC.md):
     E  number of ETFs loaded
     N  total holding records = sum over ETFs of the number of holdings
-    U  number of distinct securities (tickers)
+    U  number of distinct securities (security keys)
     k  number of ETFs that hold the queried security (0 if absent)
 
-Three ways to answer "which ETFs hold ticker t, and at what weight?":
+Three ways to answer "which ETFs hold security t, and at what weight?":
 
-* ``query_inverted`` -- one hash lookup in ``ticker -> {etf -> weight}``;
+* ``query_inverted`` -- one hash lookup in ``key -> {etf -> weight}``;
   O(1 + k) average time.
 * ``query_probe``    -- baseline B2: one hash lookup in each ETF's own
-  ``{ticker -> weight}`` dict; O(E).
+  ``{key -> weight}`` dict; O(E).
 * ``query_scan``     -- baseline B1: walk the flat list of N
-  ``(etf, ticker, weight)`` records; O(N).
+  ``(etf, key, weight)`` records; O(N).
 
 All three must return exactly the same ``{etf: weight}`` mapping; that is
 the stock-search contract checked by the falsification test.
+
+Security keys (SPEC 2.6). The files carry no CUSIP/ISIN, so a security is
+identified by its ticker. When funds use one ticker for securities whose
+``canonical_name`` differs (e.g. ``ADRO`` = Chinook Therapeutics shares in
+one fund and the Chinook CVR in another), the ticker is *split*: every
+variant gets the key ``"TICKER~CANONICAL NAME"`` and the variants are never
+added together. Harmless spelling differences ("Apple Inc." / "APPLE INC")
+have the same canonical name and stay one security under the plain ticker.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Mapping
+from types import MappingProxyType
 
-from .models import ETF
+from .models import ETF, canonical_name
 
-Forward = dict[str, dict[str, float]]
-Inverted = dict[str, dict[str, float]]
+Forward = Mapping[str, Mapping[str, float]]
+Inverted = Mapping[str, Mapping[str, float]]
 Record = tuple[str, str, float]
+SPLIT_MARK = "~"
 
 
 def normalize_ticker(ticker: str) -> str:
@@ -35,154 +46,263 @@ def normalize_ticker(ticker: str) -> str:
     return ticker.strip().upper()
 
 
-def build_forward(etfs: dict[str, ETF]) -> Forward:
-    """ETF -> ticker -> weight (fraction of that fund's total market value). O(N)."""
-    return {name: {t: h.weight for t, h in etf.holdings.items()} for name, etf in etfs.items()}
+def ticker_of(key: str) -> str:
+    """The ticker part of a security key ("ADRO~CHINOOK THERAPEUTICS CVR" -> "ADRO")."""
+    return key.split(SPLIT_MARK, 1)[0]
 
 
-def build_inverted(forward: Forward) -> Inverted:
-    """Invert the forward index: ticker -> ETF -> weight. O(N) time, O(N) space."""
+def name_counts(etfs: Mapping[str, ETF]) -> dict[str, Counter]:
+    """ticker -> {canonical name -> number of funds using it}. O(N)."""
+    counts: dict[str, Counter] = defaultdict(Counter)
+    for etf in etfs.values():
+        for t, h in etf.holdings.items():
+            counts[t][canonical_name(h.name)] += 1
+    return counts
+
+
+def security_keys(etf: ETF, split: set[str]) -> dict[str, str]:
+    """ticker -> security key for one fund, given the set of split tickers."""
+    return {t: f"{t}{SPLIT_MARK}{canonical_name(h.name)}" if t in split else t
+            for t, h in etf.holdings.items()}
+
+
+def build_inverted(forward: Forward) -> dict[str, dict[str, float]]:
+    """Invert a forward index: key -> ETF -> weight. O(N) time, O(N) space."""
     inverted: dict[str, dict[str, float]] = defaultdict(dict)
     for etf, holdings in forward.items():
-        for ticker, weight in holdings.items():
-            inverted[ticker][etf] = weight
+        for key, weight in holdings.items():
+            inverted[key][etf] = weight
     return dict(inverted)
 
 
 def build_records(forward: Forward) -> list[Record]:
-    """Flatten the forward index into a list of (etf, ticker, weight) rows."""
-    return [(etf, t, w) for etf, holdings in forward.items() for t, w in holdings.items()]
+    """Flatten a forward index into a list of (etf, key, weight) rows. O(N)."""
+    return [(etf, k, w) for etf, holdings in forward.items() for k, w in holdings.items()]
 
 
-def query_inverted(inverted: Inverted, ticker: str) -> dict[str, float]:
+def query_inverted(inverted: Inverted, key: str) -> dict[str, float]:
     """Chosen method: one dictionary lookup, then copy the k entries."""
-    return dict(inverted.get(ticker, {}))
+    return dict(inverted.get(key, {}))
 
 
-def query_probe(forward: Forward, ticker: str) -> dict[str, float]:
+def query_probe(forward: Forward, key: str) -> dict[str, float]:
     """Baseline B2: probe each ETF's holdings dictionary (E lookups)."""
     result = {}
     for etf, holdings in forward.items():
-        weight = holdings.get(ticker)
+        weight = holdings.get(key)
         if weight is not None:
             result[etf] = weight
     return result
 
 
-def query_scan(records: list[Record], ticker: str) -> dict[str, float]:
+def query_scan(records: list[Record], key: str) -> dict[str, float]:
     """Baseline B1: exhaustive scan of all N holding records."""
-    return {etf: w for etf, t, w in records if t == ticker}
+    return {etf: w for etf, k, w in records if k == key}
 
 
 class HoldingsIndex:
     """Forward and inverted views over a set of cleaned ETFs.
 
     Invariants:
-        * ``forward[e][t] == inverted[t][e]`` for every (e, t) pair, and the
-          two indexes contain exactly the same set of pairs (N of them).
-        * Every inner dict of ``inverted`` is non-empty (only held tickers
-          are keys), so ``len(inverted) == U``.
+        * ``forward[e][k] == inverted[k][e]`` for every (e, k) pair, and the
+          two indexes contain exactly the same N pairs; ``records`` holds the
+          same N pairs as a flat list.
+        * Every inner mapping of ``inverted`` is non-empty, so
+          ``len(inverted) == U``.
+        * Keys follow the split rule in the module docstring, computed over
+          the funds currently loaded.
         * Weights are fractions of each fund's total market value, copied
           unchanged from ``Holding.weight`` (no renormalisation).
-        * Queries return copies, so callers cannot corrupt the index; the
-          only mutators are ``add_etf`` and ``remove_etf``, which keep the
-          first three invariants.
+
+    Encapsulation: ``etfs``, ``forward`` and ``inverted`` are read-only views
+    (``MappingProxyType``, inner mappings included) and ``records`` returns a
+    tuple copy, so callers cannot break the invariants by mutation. The only
+    mutators are ``add_etf`` and ``remove_etf``. ``ETF`` objects are treated
+    as immutable once loaded (precondition, not enforced).
     """
 
-    def __init__(self, etfs: dict[str, ETF]):
+    def __init__(self, etfs: Mapping[str, ETF]):
         if not etfs:
             raise ValueError("at least one ETF is required")
-        self.etfs = dict(etfs)
-        self.forward: Forward = build_forward(self.etfs)
-        self.inverted: Inverted = build_inverted(self.forward)
-        self.records: list[Record] = build_records(self.forward)
+        self._rebuild(dict(etfs))
+
+    def _rebuild(self, etfs: dict[str, ETF]) -> None:
+        """Build every structure from scratch: O(N)."""
+        self._etfs = etfs
+        self._names = name_counts(etfs)
+        self._split = {t for t, c in self._names.items() if len(c) > 1}
+        self._fwd = {e: {k: etf.holdings[t].weight for t, k in security_keys(etf, self._split).items()}
+                     for e, etf in etfs.items()}
+        self._inv = build_inverted(self._fwd)
+        self._records = build_records(self._fwd)
+        self._fwd_view = {e: MappingProxyType(h) for e, h in self._fwd.items()}
+        self._inv_view = {k: MappingProxyType(h) for k, h in self._inv.items()}
+
+    # --- read-only views ---------------------------------------------------
+    @property
+    def etfs(self) -> Mapping[str, ETF]:
+        return MappingProxyType(self._etfs)
+
+    @property
+    def forward(self) -> Forward:
+        """ETF -> security key -> weight (read-only)."""
+        return MappingProxyType(self._fwd_view)
+
+    @property
+    def inverted(self) -> Inverted:
+        """Security key -> ETF -> weight (read-only)."""
+        return MappingProxyType(self._inv_view)
+
+    @property
+    def records(self) -> tuple[Record, ...]:
+        """Flat (etf, key, weight) records used by baseline B1 (a copy, O(N))."""
+        return tuple(self._records)
 
     # --- updates -------------------------------------------------------------
     def add_etf(self, etf: ETF) -> None:
-        """Add (or replace) one fund with h holdings: O(h) for the forward and
-        inverted indexes and the flat record list. Replacing an existing fund
-        first calls ``remove_etf`` (O(h_old) + O(N) for the record list)."""
-        if etf.ticker in self.etfs:
+        """Add (or replace) one fund with h holdings.
+
+        Usual case O(h): update the per-ticker name counts, then h inserts into
+        the forward and inverted indexes and h appends to the flat record
+        list. Replacing a fund with the same ticker runs ``remove_etf`` first.
+        If the new fund changes which tickers are split (a ticker gains a
+        second canonical name), keys of funds already loaded change, so
+        everything is rebuilt: O(N).
+        """
+        if etf.ticker in self._etfs:
             self.remove_etf(etf.ticker)
-        self.etfs[etf.ticker] = etf
-        self.forward[etf.ticker] = {t: h.weight for t, h in etf.holdings.items()}
-        for t, w in self.forward[etf.ticker].items():
-            self.inverted.setdefault(t, {})[etf.ticker] = w
-        self.records.extend((etf.ticker, t, w) for t, w in self.forward[etf.ticker].items())
+        self._etfs = {**self._etfs, etf.ticker: etf}
+        if self._update_names(etf, +1):
+            self._rebuild(self._etfs)
+            return
+        fwd = {k: etf.holdings[t].weight for t, k in security_keys(etf, self._split).items()}
+        self._fwd[etf.ticker] = fwd
+        self._fwd_view[etf.ticker] = MappingProxyType(fwd)
+        for k, w in fwd.items():
+            if k not in self._inv:
+                self._inv[k] = {}
+                self._inv_view[k] = MappingProxyType(self._inv[k])
+            self._inv[k][etf.ticker] = w
+        self._records.extend((etf.ticker, k, w) for k, w in fwd.items())
 
     def remove_etf(self, ticker: str) -> None:
-        """Remove one fund: O(h) for the inverted index, O(N) to filter the
-        flat record list (baseline B1 only). Empty inverted entries are
-        deleted so ``len(inverted) == U`` still holds. KeyError if absent."""
+        """Remove one fund with h holdings.
+
+        Cost: O(h) for the name counts and the forward and inverted indexes,
+        plus O(N) to filter the flat record list kept for baseline B1. Empty
+        inverted entries are deleted so ``len(inverted) == U`` holds. If the
+        removal un-splits a ticker, everything is rebuilt (O(N)). Removing
+        the last fund leaves an empty index (E = N = U = 0). Raises KeyError
+        if the fund is not loaded.
+        """
         ticker = normalize_ticker(ticker)
-        holdings = self.forward.pop(ticker)
-        del self.etfs[ticker]
-        for t in holdings:
-            del self.inverted[t][ticker]
-            if not self.inverted[t]:
-                del self.inverted[t]
-        self.records = [r for r in self.records if r[0] != ticker]
+        etf = self._etfs[ticker]
+        self._etfs = {e: v for e, v in self._etfs.items() if e != ticker}
+        if self._update_names(etf, -1):
+            self._rebuild(self._etfs)
+            return
+        del self._fwd_view[ticker]
+        for k in self._fwd.pop(ticker):
+            del self._inv[k][ticker]
+            if not self._inv[k]:
+                del self._inv[k], self._inv_view[k]
+        self._records = [r for r in self._records if r[0] != ticker]
+
+    def _update_names(self, etf: ETF, sign: int) -> bool:
+        """Add (+1) or remove (-1) one fund's names from the per-ticker counts.
+        O(h). Returns True if the set of split tickers changed."""
+        changed = False
+        for t, h in etf.holdings.items():
+            counts = self._names[t]
+            was_split = len(counts) > 1
+            c = canonical_name(h.name)
+            counts[c] += sign
+            if counts[c] <= 0:
+                del counts[c]
+            if not counts:
+                del self._names[t]
+            changed |= (len(counts) > 1) != was_split
+        return changed
 
     # --- weight views --------------------------------------------------------
     def equity_total(self, etf: str) -> float:
         """Sum of h over the fund's kept equity holdings (equity coverage)."""
-        return sum(self.forward[etf].values())
+        return sum(self._fwd[etf].values())
 
     def normalized(self, etf: str) -> dict[str, float]:
-        """Equity-normalised weights q = h / equity_total; sums to 1.
+        """Equity-normalised weights q = h / equity_total; sums to 1. O(h).
         Used for weighted overlap only, and labelled as such in the UI."""
         total = self.equity_total(etf)
-        return {t: w / total for t, w in self.forward[etf].items()} if total > 0 else {}
+        return {k: w / total for k, w in self._fwd[etf].items()} if total > 0 else {}
 
     # --- sizes -------------------------------------------------------------
     @property
     def num_etfs(self) -> int:
         """E."""
-        return len(self.forward)
+        return len(self._fwd)
 
     @property
     def num_records(self) -> int:
         """N."""
-        return len(self.records)
+        return len(self._records)
 
     @property
     def num_securities(self) -> int:
         """U."""
-        return len(self.inverted)
+        return len(self._inv)
 
     # --- stock search ------------------------------------------------------
-    def holders(self, ticker: str) -> dict[str, float]:
-        """ETFs holding ``ticker`` -> weight, via the inverted index."""
-        return query_inverted(self.inverted, normalize_ticker(ticker))
+    def holders(self, key: str) -> dict[str, float]:
+        """ETFs holding security ``key`` -> weight, via the inverted index."""
+        return query_inverted(self._inv, normalize_ticker(key))
 
-    def holders_probe(self, ticker: str) -> dict[str, float]:
+    def holders_probe(self, key: str) -> dict[str, float]:
         """Same answer via baseline B2 (per-ETF dictionary probes)."""
-        return query_probe(self.forward, normalize_ticker(ticker))
+        return query_probe(self._fwd, normalize_ticker(key))
 
-    def holders_scan(self, ticker: str) -> dict[str, float]:
+    def holders_scan(self, key: str) -> dict[str, float]:
         """Same answer via baseline B1 (full scan of all records)."""
-        return query_scan(self.records, normalize_ticker(ticker))
+        return query_scan(self._records, normalize_ticker(key))
+
+    def resolve(self, query: str) -> list[str]:
+        """Security keys a user's ticker refers to: ``[query]`` if it is a key,
+        every variant of a split ticker (sorted), or ``[]`` if not held."""
+        q = normalize_ticker(query)
+        if q in self._inv:
+            return [q]
+        if q in self._split:
+            return sorted(k for k in self._inv if ticker_of(k) == q)
+        return []
 
     # --- security metadata -------------------------------------------------
-    def security_info(self, ticker: str) -> tuple[str, str]:
-        """(name, sector) taken from the fund that holds ``ticker`` at the
-        largest weight (ties broken by ETF ticker). Raises KeyError if absent."""
-        ticker = normalize_ticker(ticker)
-        holders = self.inverted[ticker]
+    def security_info(self, key: str) -> tuple[str, str]:
+        """(name, sector) taken from the fund that holds ``key`` at the
+        largest weight (ties broken by ETF ticker). O(k). KeyError if absent."""
+        key = normalize_ticker(key)
+        holders = self._inv[key]
         etf = min(holders, key=lambda e: (-holders[e], e))
-        h = self.etfs[etf].holdings[ticker]
+        h = self._etfs[etf].holdings[ticker_of(key)]
         return h.name, h.sector
 
-    def name_conflicts(self) -> dict[str, set[str]]:
-        """Tickers that carry different security names in different funds."""
-        conflicts = {}
-        for ticker, holders in self.inverted.items():
-            names = {self.etfs[e].holdings[ticker].name for e in holders}
+    def split_report(self) -> dict[str, list[str]]:
+        """Split tickers -> the security keys they were split into."""
+        out: dict[str, list[str]] = defaultdict(list)
+        for k in self._inv:
+            if SPLIT_MARK in k:
+                out[ticker_of(k)].append(k)
+        return {t: sorted(keys) for t, keys in sorted(out.items())}
+
+    def name_variants(self) -> dict[str, set[str]]:
+        """Keys whose holders spell the name differently but canonically the
+        same (merged as one security, e.g. "Apple Inc." / "APPLE INC")."""
+        out = {}
+        for k, holders in self._inv.items():
+            names = {self._etfs[e].holdings[ticker_of(k)].name for e in holders}
             if len(names) > 1:
-                conflicts[ticker] = names
-        return conflicts
+                out[k] = names
+        return out
 
     def search(self, prefix: str, limit: int = 20) -> list[str]:
-        """Tickers starting with ``prefix`` (for the UI's search box)."""
+        """Security keys starting with ``prefix`` (for the UI's search hint)."""
         p = normalize_ticker(prefix)
-        return sorted(t for t in self.inverted if t.startswith(p))[:limit]
+        return sorted(k for k in self._inv if k.startswith(p))[:limit]

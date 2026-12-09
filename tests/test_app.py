@@ -51,6 +51,36 @@ def test_stock_lookup_inputs(ticker, expect):
     assert expect in text
 
 
+def test_split_ticker_lookup_offers_each_security():
+    at = run_page("Stock Lookup")
+    at.text_input[0].set_value("adro").run()
+    assert not at.exception
+    assert any("different securities" in w.value for w in at.warning)
+    options = at.radio(key="lookup_variant").options
+    assert len(options) == 2 and at.subheader[0].value.startswith("ADRO~")
+
+
+def test_exposure_page_shows_computed_insights_and_explanations():
+    at = run_page("Portfolio Exposure")
+    text = " ".join(str(i.value) for i in at.info)
+    assert "effective holdings" in text and "equally weighted stocks" in text
+    assert any("What this tool shows" in e.label for e in at.expander)
+
+
+def test_overlap_matrix_needs_two_funds():
+    at = run_page("ETF Overlap")
+    at.multiselect(key="ov_matrix").set_value(["IVV"]).run()
+    assert not at.exception
+    assert any("at least two" in i.value for i in at.info)
+
+
+def test_empty_portfolio_selection_is_handled():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.sidebar.multiselect(key="pa_etfs").set_value([]).run()
+    assert not at.exception
+    assert any("Select at least one ETF" in i.value for i in at.sidebar.info)
+
+
 def test_fundamentals_page_is_disabled_without_contact(monkeypatch):
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
     at = run_page("Fundamentals (experimental)")

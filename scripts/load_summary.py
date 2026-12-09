@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from etf_analyzer.index import HoldingsIndex  # noqa: E402
 from etf_analyzer.loader import as_of_dates_consistent, load_ishares_csv  # noqa: E402
 
 
@@ -43,9 +44,12 @@ def main() -> int:
     for t, e in etfs.items():
         for w in e.report.warnings:
             print(f"  warning [{t}]: {w}")
-    unique = set().union(*(e.tickers for e in etfs.values()))
-    print(f"\nTotal equity holding records: {sum(len(e) for e in etfs.values())} "
-          f"across {len(etfs)} ETFs; distinct securities: {len(unique)}")
+    index = HoldingsIndex(etfs)
+    for t, keys in index.split_report().items():
+        print(f"  across funds: ticker {t} names different securities; kept apart as {keys}")
+    tickers = set().union(*(e.tickers for e in etfs.values()))
+    print(f"\nTotal equity holding records: {index.num_records} across {index.num_etfs} ETFs; "
+          f"distinct tickers: {len(tickers)}; distinct securities: {index.num_securities}")
     if not as_of_dates_consistent(etfs):
         print("WARNING: holdings as-of dates differ across funds")
     return 0

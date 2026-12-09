@@ -1,4 +1,4 @@
 # Core analysis uses only the Python standard library.
 # The dashboard and test suite need these (pandas and altair come with streamlit).
-streamlit>=1.40
+streamlit>=1.50
 pytest>=8.0

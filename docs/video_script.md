@@ -24,8 +24,9 @@ numbers off the screen instead.
 > In the sidebar I hold IVV, ITOT and IVW, one third each. That sounds diversified:
 > it owns 2,409 different stocks. But look at *effective holdings*: 41.9.
 > Effective holdings is one over the HHI — the number of equal-weight stocks
-> with the same concentration. The info box compares this with the best single
-> fund in the mix, ITOT, at 65."
+> with the same concentration. The 'What this shows' box is generated from
+> these numbers, no AI involved: 659 of my 3,068 positions are repeats, and the
+> best single fund in the mix, ITOT, alone has 65 effective holdings."
 
 **Action:** Concentration & Comparison page (Portfolio B defaults to IVV 100 %).
 
@@ -52,21 +53,22 @@ numbers off the screen instead.
 
 **Action:** Algorithm Benchmark page.
 
-> "The core structure is an inverted index: a dictionary from ticker to a
+> "The core structure is an inverted index: a dictionary from stock to a
 > dictionary of ETF and weight, built once from the forward index, ETF to
-> ticker to weight. My SPEC compares it with two honest alternatives: scanning
-> all N holding records, which is O(N) per lookup, and probing each ETF's
-> dictionary, which is O(E). The index is O(1 + k), where k is the number of
-> funds holding the stock, after an O(N) build.
-> On my real data, N is 13,171. One lookup takes 0.21 microseconds with the
-> index, 1.5 with probing, and 440 with the scan. For one search a user would
-> not notice the difference — I say that in the SPEC. Where it matters is the
-> exposure table: it needs a lookup for every security, about 3,000 per
-> refresh. That's under a millisecond with the index but about 1.3 seconds with
-> the scan, on every click. Against probing, the index costs 1.6 milliseconds and
-> 0.76 megabytes to build and only pays off after about 1,200 lookups — but in my
-> synthetic test with a million records and 2,000 funds, probing takes 181
-> microseconds while the index stays under one."
+> stock to weight. The top of this page shows the idea for Apple: a full scan
+> reads all 13,171 records, probing asks each of the 18 funds, and the index
+> does one lookup and reads the 13 funds that hold it. In Big-O terms that is
+> O(N), O(E) and O(1 + k) after an O(N) build.
+> Measured on my real data: 0.21 microseconds per lookup with the index, 1.5
+> with probing, 400 with the scan. For one search a user would not notice — I
+> say that in the SPEC. So I also measured a real workload: building the
+> exposure table, one lookup per stock. For my default portfolio that takes
+> 2.2 milliseconds with the index, 6.3 with probing, and almost a second with
+> the scan, on every click. Against probing, the index is only a few times
+> faster here and costs 1.6 milliseconds and 0.76 megabytes to build; its
+> advantage grows with the number of funds — in my synthetic test with a
+> million records and 2,000 funds, probing takes 185 microseconds while the
+> index stays under one."
 
 ## Part 3 — Falsification line (≈ 0:50)
 
@@ -87,17 +89,19 @@ python -m pytest tests/test_falsification.py -v
 > "The reference implementation reads the cleaned holdings directly and shares
 > no code with the engine or the index. It runs on 25 random synthetic fund
 > sets and on the real snapshot: 11 portfolios and every one of the 3,031
-> securities. If, say, the engine overwrote a weight instead of adding it, the
+> tickers. If, say, the engine overwrote a weight instead of adding it, the
 > exposure would be off by far more than 1e-10 and this fails — and
-> test_mutants.py shows the checks do reject broken versions like that."
+> test_mutants.py swaps in broken versions like that and shows my real tests
+> fail on every one of them."
 
 ## Part 4 — One limitation (≈ 0:25)
 
-> "One limitation: securities are matched by ticker, because iShares files have
-> no CUSIP or ISIN. I handle the collisions I found — for example ITOT uses the
-> ticker SOC for two different companies — but if two funds used the same
-> ticker for different securities with the same name, my system would merge
-> them and my tests would not catch it. Also, HHI measures how concentrated the
-> weights are; it is not volatility or VaR."
+> "One limitation: iShares files have no CUSIP or ISIN, so a security is
+> identified by its ticker plus its name. When funds use one ticker for two
+> different things — ADRO is a company's shares in one fund and its CVR in
+> another — I keep them apart instead of adding them up. But if two funds used
+> the same ticker for different securities with the *same* name, my system
+> could not tell them apart. Also, HHI measures how concentrated the weights
+> are; it is not volatility or VaR."
 
 (End — about 4:00.)

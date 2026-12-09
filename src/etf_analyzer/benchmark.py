@@ -24,7 +24,7 @@ import tracemalloc
 from datetime import datetime, timezone
 from typing import Callable
 
-from .index import Forward, build_inverted, build_records, query_inverted, query_probe, query_scan
+from .index import Forward, Inverted, build_inverted, build_records, query_inverted, query_probe, query_scan
 
 SEED = 507
 
@@ -86,6 +86,32 @@ def time_queries(forward: Forward, queries: list[str], repeats: int, scan: bool 
     if scan:
         out["scan"] = median_time(lambda: [query_scan(records, t) for t in queries], repeats) / n
     return out
+
+
+def contribution_table(forward: Forward, allocations: dict[str, float], method: str,
+                       inverted: Inverted | None = None, records: list | None = None) -> list[tuple]:
+    """The core of the exposure table, built with one lookup method.
+
+    Computes x(i) from the forward index, sorts securities by exposure, then
+    looks up each security's holders with ``method`` ("inverted", "probe" or
+    "scan") and keeps the portfolio's ETFs: U lookups in total. Returns
+    (key, x, {etf: contribution}) rows, identical for every method.
+    """
+    exposure: dict[str, float] = {}
+    for etf, a in allocations.items():
+        for key, w in forward[etf].items():
+            exposure[key] = exposure.get(key, 0.0) + a * w
+    ranked = sorted(exposure.items(), key=lambda kv: (-kv[1], kv[0]))
+    rows = []
+    for key, x in ranked:
+        if method == "inverted":
+            holders = inverted.get(key, {})
+        elif method == "probe":
+            holders = query_probe(forward, key)
+        else:
+            holders = query_scan(records, key)
+        rows.append((key, x, {e: allocations[e] * w for e, w in holders.items() if e in allocations}))
+    return rows
 
 
 def environment() -> dict[str, str]:

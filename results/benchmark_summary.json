@@ -4,7 +4,7 @@
     "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
     "machine": "arm64",
     "processor": "arm",
-    "run_utc": "2026-12-08T21:45:33+00:00",
+    "run_utc": "2026-12-09T05:33:06+00:00",
     "seed": "507"
   },
   "repeats": 7,
@@ -13,30 +13,55 @@
   "real_snapshot": {
     "E": 18,
     "N": 13171,
-    "U": 3031,
+    "U": 3032,
     "as_of": [
       "2026-12-07"
     ]
   },
   "real_full": {
-    "build_seconds": 0.0015717499773018062,
+    "build_seconds": 0.0015500410227105021,
     "per_query_seconds": {
-      "inverted": 2.087498432956636e-07,
-      "probe": 1.481250219512731e-06,
-      "scan": 0.0004396702101803385
+      "inverted": 2.0958483219146728e-07,
+      "probe": 1.4543751603923737e-06,
+      "scan": 0.0004001777051598765
     },
-    "break_even_queries_vs_probe": 1235.1666110892309,
-    "break_even_queries_vs_scan": 3.5765365547558146
+    "break_even_queries_vs_probe": 1245.2225789308422,
+    "break_even_queries_vs_scan": 3.8754114238919537
+  },
+  "repeated_total_is_derived": true,
+  "exposure_table_real": {
+    "default IVV/ITOT/IVW": {
+      "securities": 2409,
+      "seconds": {
+        "inverted": 0.002145958016626537,
+        "probe": 0.006333999976050109,
+        "scan": 0.9678996659931727
+      },
+      "inverted_including_build": 0.003695999039337039,
+      "app_exposure_table_seconds": 0.006207166996318847
+    },
+    "all 18 equal": {
+      "securities": 3032,
+      "seconds": {
+        "inverted": 0.004620750027243048,
+        "probe": 0.009035041031893343,
+        "scan": 1.227303583000321
+      },
+      "inverted_including_build": 0.00617079104995355,
+      "app_exposure_table_seconds": 0.01944058301160112
+    }
   },
   "memory_real_full": {
     "forward_index_bytes": 335952,
-    "inverted_index_bytes": 755608,
+    "inverted_index_bytes": 755840,
     "flat_records_bytes": 822784
   },
   "update_real": {
     "fund_added": "IWV",
     "holdings_added": 2573,
-    "add_etf_seconds_median": 0.0006712080212309957,
-    "full_rebuild_seconds_median": 0.0015717499773018062
+    "add_etf_seconds_median": 0.0028032909613102674,
+    "full_rebuild_seconds_median": 0.011860124999657273,
+    "inverted_only_rebuild_seconds_median": 0.0015500410227105021,
+    "note": "add_etf and full rebuild both maintain forward, inverted and flat records"
   }
 }

@@ -40,5 +40,6 @@ Excluded rows by reason:
   warning [ITOT]: ticker SOC used for different securities ['SABLE OFFSHORE CLASS A', 'SRAX INC']; kept 'SABLE OFFSHORE CLASS A'
   warning [IWM]: ticker ADRO used for different securities ['CHINOOK THERAPEUTICS INC', 'CHINOOK THERAPEUTICS INC CVR']; kept 'CHINOOK THERAPEUTICS INC'
   warning [IWV]: ticker ADRO used for different securities ['CHINOOK THERAPEUTICS INC', 'CHINOOK THERAPEUTICS INC CVR']; kept 'CHINOOK THERAPEUTICS INC'
+  across funds: ticker ADRO names different securities; kept apart as ['ADRO~CHINOOK THERAPEUTICS', 'ADRO~CHINOOK THERAPEUTICS CVR']
 
-Total equity holding records: 13171 across 18 ETFs; distinct securities: 3031
+Total equity holding records: 13171 across 18 ETFs; distinct tickers: 3031; distinct securities: 3032

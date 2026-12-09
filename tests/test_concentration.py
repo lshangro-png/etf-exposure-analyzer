@@ -4,7 +4,7 @@ import pytest
 
 from helpers import make_etf
 from etf_analyzer.concentration import (PortfolioAnalyzer, compare, effective_n, hhi,
-                                        sector_exposure, top_n, top_n_sum)
+                                        sector_exposure, top_n)
 from etf_analyzer.index import HoldingsIndex
 from etf_analyzer.portfolio import Portfolio
 
@@ -37,7 +37,7 @@ def test_effective_n_differs_from_count_when_weights_unequal():
 def test_top_n_ties_and_sums():
     x = {"B": 0.2, "A": 0.2, "C": 0.5, "D": 0.1}
     assert top_n(x, 3) == [("C", 0.5), ("A", 0.2), ("B", 0.2)]
-    assert top_n_sum(x, 1) == 0.5 and top_n_sum(x, 20) == pytest.approx(1.0)
+    assert top_n(x, 20) == [("C", 0.5), ("A", 0.2), ("B", 0.2), ("D", 0.1)]   # n > len is fine
 
 
 def test_sector_exposure_keeps_unknown_in_denominator(ab_index):

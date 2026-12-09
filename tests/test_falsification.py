@@ -8,7 +8,10 @@
 
 The reference implementation below reads ``ETF.holdings`` directly; it does
 not use the forward index, the inverted index or ``Portfolio.exposures``.
-Runs on synthetic funds always, and on the real snapshot when data/raw has it.
+It works per ticker, so a ticker that the index splits into several
+securities (SPEC 2.6, e.g. ADRO) is compared as the sum of its variants;
+the split itself is tested in test_identity.py. Runs on synthetic funds
+always, and on the real snapshot when data/raw has it.
 """
 
 import random
@@ -39,16 +42,34 @@ def reference_holders(etfs, ticker):
     return {name: h.weight for name, e in etfs.items() for h in e.holdings.values() if h.ticker == ticker}
 
 
+def by_ticker(exposures):
+    """Sum security keys back to tickers ("ADRO~X" and "ADRO~Y" -> "ADRO")."""
+    out = defaultdict(float)
+    for key, x in exposures.items():
+        out[key.split("~")[0]] += x
+    return dict(out)
+
+
+def holders_by_ticker(index, ticker):
+    """Union of the holders of every security key a ticker resolves to."""
+    out = {}
+    for key in index.resolve(ticker):
+        for etf, w in index.holders(key).items():
+            assert etf not in out, f"{etf} holds two variants of {ticker}"
+            out[etf] = w
+    return out
+
+
 def assert_contract(etfs, allocations_pct):
     index = HoldingsIndex(etfs)
     portfolio = Portfolio.from_percent(allocations_pct, index)
-    got = portfolio.exposures(index)
+    got = by_ticker(portfolio.exposures(index))
     want = reference_exposures(etfs, portfolio.allocations)
     assert got.keys() == want.keys()
     worst = max((abs(got[t] - want[t]) for t in want), default=0.0)
     assert worst <= TOL, f"exposure differs by {worst}"
     for t in list(want)[:500] + ["NOT_A_TICKER"]:
-        assert index.holders(t) == reference_holders(etfs, t)
+        assert holders_by_ticker(index, t) == reference_holders(etfs, t)
 
 
 def random_allocation(rng, names):
@@ -76,5 +97,8 @@ def test_falsification_line_on_real_snapshot():
     for alloc in allocations:
         assert_contract(etfs, alloc)
     index = HoldingsIndex(etfs)
-    for t in index.inverted:  # every security in the snapshot
-        assert index.holders(t) == reference_holders(etfs, t)
+    tickers = {t for e in etfs.values() for t in e.holdings}
+    for t in tickers:  # every ticker in the snapshot
+        assert holders_by_ticker(index, t) == reference_holders(etfs, t)
+    for key in index.inverted:  # and the three lookup methods agree on every key
+        assert index.holders(key) == index.holders_probe(key) == index.holders_scan(key)

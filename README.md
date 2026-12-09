@@ -7,7 +7,7 @@ Built on official iShares holdings data for 18 U.S. equity ETFs, with a
 forward/inverted index at its core.
 
 *SI 507 (University of Michigan, Fall 2026) capstone.* Contract: [`SPEC.md`](SPEC.md) ·
-build log: [`AI_LOG.md`](AI_LOG.md).
+build log: [`AI_LOG.md`](AI_LOG.md) · offline tests run on every push (GitHub Actions).
 
 ![Portfolio Exposure page](docs/screenshots/portfolio_exposure.png)
 
@@ -26,11 +26,11 @@ build log: [`AI_LOG.md`](AI_LOG.md).
 
 | Page | What you can do |
 |---|---|
-| Portfolio Exposure | Pick ETFs and weights; see look-through exposure per stock, per-ETF contributions, top holdings, sectors, HHI, effective holdings, equity coverage; download the table |
-| ETF Overlap | Weighted-overlap and Jaccard heatmaps for any set of funds; common and unique holdings for a pair |
-| Stock Lookup | Type a ticker: every ETF holding it, its weight there, and how much each ETF adds to your exposure (inverted index) |
+| Portfolio Exposure | Plain-English introduction; pick ETFs and weights; see look-through exposure per stock, which ETF each top stock comes from, sectors, HHI, effective holdings, coverage; computed findings; download the table |
+| ETF Overlap | Pair detail (common / unique stocks, Jaccard vs weighted overlap, a computed one-line finding); heatmaps for any set of funds |
+| Stock Lookup | Type a ticker: every ETF holding it, its weight there, and how much each ETF adds to your exposure (inverted index); tickers that name two securities offer each one |
 | Concentration & Comparison | Compare two portfolios: top-1/5/10/20, HHI, effective holdings, sector mix, biggest exposure changes |
-| Algorithm Benchmark | Inverted index vs per-ETF probe vs full scan on real and (labelled) synthetic data |
+| Algorithm Benchmark | How scan, probing and the inverted index find a stock; measured timings on real and (labelled) synthetic data, including the full exposure-table workload |
 | Data & Method | Sources, as-of dates, cleaning report and definitions |
 | Fundamentals (experimental) | SEC EDGAR revenue / net income for top holdings; off unless you set `SEC_USER_AGENT` |
 
@@ -79,38 +79,46 @@ iShares CSVs ──loader.py──▶ ETF / Holding objects (cleaned, weights re
 
 | Module | Responsibility |
 |---|---|
-| `src/etf_analyzer/models.py` | `Holding`, `ETF`, `CleaningReport` (invariants in docstrings) |
+| `src/etf_analyzer/models.py` | `Holding`, `ETF`, `CleaningReport`, `canonical_name` (invariants in docstrings) |
 | `src/etf_analyzer/loader.py` | Parse iShares files by column name, clean, recompute weights |
-| `src/etf_analyzer/index.py` | `HoldingsIndex` (forward + inverted, add/remove fund) and the two baselines |
+| `src/etf_analyzer/index.py` | `HoldingsIndex` (forward + inverted as read-only views, security keys, add/remove fund) and the two baselines |
 | `src/etf_analyzer/portfolio.py` | `Portfolio`: allocation validation, exposure, contributions |
 | `src/etf_analyzer/overlap.py` | Common/unique holdings, Jaccard, weighted overlap, matrices |
 | `src/etf_analyzer/concentration.py` | `PortfolioAnalyzer`, top-N, HHI, effective N, sectors, `compare` |
+| `src/etf_analyzer/insights.py` | Plain-English findings filled in from computed results (no AI model) |
 | `src/etf_analyzer/benchmark.py`, `scripts/run_benchmark.py` | Reproducible timing |
 | `src/etf_analyzer/fundamentals.py` | Experimental SEC EDGAR client (offline-tested) |
-| `app.py` | Streamlit UI only; no calculations |
+| `app.py` | Streamlit UI only: input, per-input caching, charts, explanations |
 
 Key definitions (full contract in `SPEC.md`): h = market value ÷ the fund's
 **total** market value (cash included, never renormalised); x(i) = Σ_j a(j)·h(j,i);
 HHI = Σ p² with p = x ÷ Σx; effective holdings = 1/HHI; weighted overlap =
-Σ min(q_A, q_B) on equity-normalised weights q.
+Σ min(q_A, q_B) on equity-normalised weights q. A security is a ticker plus
+its name with spelling differences removed: if funds use one ticker for
+different securities (ADRO: a company's shares and its CVR) they are kept
+apart, never added together.
 
 ## Benchmark in one paragraph
 
 On the real 18-fund snapshot (13,171 records) a lookup takes 0.21 µs with the
-inverted index, 1.48 µs probing each fund, and 440 µs scanning every record;
-building the index costs 1.57 ms and 0.76 MB. The index pays for itself after
-about 4 lookups versus scanning but about 1,235 versus probing, so for a single
-search on today's data the choice barely matters. It matters for the exposure
-table (one lookup per security, ≈ 3,000 per refresh) and as the fund count grows:
-in a synthetic test with 1,000,000 records the probe takes 181 µs and the scan
-37 ms per lookup, the index under 1 µs. Details and caveats: `SPEC.md` §3.
+inverted index, 1.45 µs probing each fund, and 400 µs scanning every record;
+building the index costs 1.55 ms and 0.76 MB. For a single search on today's
+data the choice between the index and probing barely matters (break-even
+≈ 1,245 lookups). Measured end to end, building the exposure table for the
+default IVV/ITOT/IVW portfolio (2,409 securities) takes 2.2 ms with the index,
+6.3 ms probing and 968 ms scanning: the index beats probing by a small constant
+factor here and avoids the scan's one-second refresh. The gap grows with the
+number of funds: in a synthetic test with 1,000,000 records probing takes
+185 µs and scanning 37 ms per lookup, the index under 1 µs. Details and
+caveats: `SPEC.md` §3.
 
 ## Limitations
 
-Holdings are a daily snapshot; securities are matched by ticker (the files
-have no CUSIP/ISIN); exposure is security-level (GOOGL and GOOG stay
+Holdings are a daily snapshot; securities are matched by ticker and name (the
+files have no CUSIP/ISIN); exposure is security-level (GOOGL and GOOG stay
 separate); futures and swaps are excluded; HHI and overlap describe weights,
-not volatility, correlation or VaR. See `SPEC.md` §1.
+not volatility, correlation or VaR; the Fundamentals page is experimental and
+not verified against live SEC responses. See `SPEC.md` §1.
 
 ## Optional configuration
 

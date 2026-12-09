@@ -20,11 +20,12 @@ Cleaning rules (each removed row is counted under a reason code; see SPEC.md):
 * ``missing_identifier``    -- ticker is empty or "-" (escrows, CVRs).
 * ``invalid_market_value``  -- market value missing, non-numeric, non-finite
   or negative.
-* ``ambiguous_identifier``  -- the same ticker appears on rows with different
-  security names inside one fund; the largest-market-value row is kept.
+* ``ambiguous_identifier``  -- the same ticker appears on rows whose names
+  differ after ``canonical_name`` inside one fund (two different
+  securities); the largest-market-value security is kept.
 
-Rows with the same ticker *and* the same name are merged by summing market
-value. Weights are recomputed as ``market_value / total_market_value`` because
+Rows with the same ticker and the same canonical name are merged by summing
+market value (the largest row's spelling and sector are kept). Weights are recomputed as ``market_value / total_market_value`` because
 the issuer rounds its weight column to two decimals (over half of ITOT's
 holdings show "0.00"); the rounded column is kept only as a cross-check.
 """
@@ -32,11 +33,12 @@ holdings show "0.00"); the rounded column is kept only as a cross-check.
 from __future__ import annotations
 
 import csv
+import json
 import math
 from datetime import date, datetime
 from pathlib import Path
 
-from .models import ETF, CleaningReport, Holding
+from .models import ETF, CleaningReport, Holding, canonical_name
 
 MISSING_TOKENS = {"", "-", "--", "n/a", "N/A"}
 UNKNOWN_SECTOR = "Unknown"
@@ -158,26 +160,26 @@ def load_ishares_csv(path: str | Path, etf_ticker: str | None = None) -> ETF:
 
     holdings: dict[str, Holding] = {}
     for ticker, rows in candidates.items():
-        names = {name for name, *_ in rows}
-        if len(names) > 1:
+        if len({canonical_name(name) for name, *_ in rows}) > 1:
             rows = sorted(rows, key=lambda x: x[2], reverse=True)
-            kept_name = rows[0][0]
+            kept = canonical_name(rows[0][0])
             for name, _sector, mv, _rep, _exch in rows[1:]:
-                if name != kept_name:
+                if canonical_name(name) != kept:
                     report.exclude("ambiguous_identifier", mv)
             report.warnings.append(
-                f"ticker {ticker} used for different securities {sorted(names)}; kept {kept_name!r}"
+                f"ticker {ticker} used for different securities {sorted({x[0] for x in rows})}; "
+                f"kept {rows[0][0]!r}"
             )
-            rows = [x for x in rows if x[0] == kept_name]
+            rows = [x for x in rows if canonical_name(x[0]) == kept]
         report.kept_source_rows += len(rows)
         report.merged_duplicates += len(rows) - 1
-        name, sector = rows[0][0], rows[0][1]
+        top = max(rows, key=lambda x: x[2])
         mv = sum(x[2] for x in rows)
         reported_vals = [x[3] for x in rows if x[3] is not None]
         reported = sum(reported_vals) if reported_vals else None
         holdings[ticker] = Holding(
-            ticker=ticker, name=name, sector=sector, market_value=mv,
-            weight=mv / total_mv, reported_weight_pct=reported, exchange=rows[0][4],
+            ticker=ticker, name=top[0], sector=top[1], market_value=mv,
+            weight=mv / total_mv, reported_weight_pct=reported, exchange=top[4],
         )
 
     diffs = [abs(100 * h.weight - h.reported_weight_pct)
@@ -224,8 +226,6 @@ def load_snapshot(root: str | Path) -> tuple[dict[str, ETF], list[dict], dict]:
     Returns (etfs in manifest order, manifest fund entries, fetch log). Funds
     not yet downloaded are skipped; the caller decides how to report that.
     """
-    import json
-
     root = Path(root)
     manifest = json.loads((root / "data" / "sources.json").read_text())
     log_path = root / "data" / "raw" / "fetch_log.json"

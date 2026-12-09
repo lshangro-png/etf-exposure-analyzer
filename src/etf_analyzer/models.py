@@ -16,8 +16,37 @@ Weight convention (used throughout the project):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
+
+# Words that change how a name is written, not which security it is.
+_LEGAL_SUFFIXES = frozenset({
+    "INC", "INCORPORATED", "CORP", "CORPORATION", "CO", "COMPANY", "LTD", "LIMITED",
+    "PLC", "LLC", "LP", "NV", "SA", "AG", "THE",
+})
+
+
+@lru_cache(maxsize=None)
+def canonical_name(name: str) -> str:
+    """Security name with harmless spelling differences removed, used to decide
+    whether two rows that share a ticker are the same security (SPEC 2.6).
+
+    Upper-cases, drops dots, treats other punctuation as spaces, writes
+    ``CLASS`` as ``CL`` and drops legal-form words (INC, CORP, CO, LTD, ...).
+    Words that name a different instrument -- ``CVR``, ``RIGHTS``, ``WARRANT``,
+    a different class letter -- are kept, so those names stay different.
+
+    >>> canonical_name("Apple Inc.") == canonical_name("APPLE INC")
+    True
+    >>> canonical_name("CHINOOK THERAPEUTICS INC CVR")
+    'CHINOOK THERAPEUTICS CVR'
+    """
+    text = name.upper().replace(".", "").replace("&", " AND ")
+    words = ["CL" if w == "CLASS" else w for w in re.sub(r"[^A-Z0-9]+", " ", text).split()]
+    kept = [w for w in words if w not in _LEGAL_SUFFIXES]
+    return " ".join(kept or words)
 
 
 @dataclass(frozen=True)
@@ -106,11 +135,6 @@ class ETF:
     def equity_weight_total(self) -> float:
         """Sum of equity weights (fraction of fund total market value)."""
         return sum(h.weight for h in self.holdings.values())
-
-    @property
-    def equity_market_value(self) -> float:
-        """Sum of market value over kept equity holdings (USD)."""
-        return sum(h.market_value for h in self.holdings.values())
 
     @property
     def tickers(self) -> set[str]:

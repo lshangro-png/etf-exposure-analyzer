@@ -20,6 +20,7 @@ covariance-based risk, VaR or expected shortfall.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .index import HoldingsIndex
@@ -28,18 +29,13 @@ from .portfolio import Portfolio
 TOP_NS = (1, 5, 10, 20)
 
 
-def top_n(exposures: dict[str, float], n: int = 10) -> list[tuple[str, float]]:
-    """The n largest exposures, ties broken alphabetically by ticker."""
+def top_n(exposures: Mapping[str, float], n: int = 10) -> list[tuple[str, float]]:
+    """The n largest exposures, ties broken alphabetically by key. O(U log U)."""
     return sorted(exposures.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
 
 
-def top_n_sum(exposures: dict[str, float], n: int) -> float:
-    """Sum of the n largest exposures (same basis as the input)."""
-    return sum(v for _, v in top_n(exposures, n))
-
-
-def hhi(weights: dict[str, float]) -> float:
-    """HHI of the input after normalising it to sum to 1 (0.0 if empty).
+def hhi(weights: Mapping[str, float]) -> float:
+    """HHI of the input after normalising it to sum to 1 (0.0 if empty). O(U).
 
     Shares are fractions, so the result is in [1/len, 1]. Multiply by 10,000
     for the "points" convention used in antitrust work.
@@ -50,14 +46,19 @@ def hhi(weights: dict[str, float]) -> float:
     return sum((w / total) ** 2 for w in weights.values())
 
 
-def effective_n(weights: dict[str, float]) -> float:
-    """1 / HHI: number of equally weighted positions with the same HHI."""
-    h = hhi(weights)
+def effective_n_from_hhi(h: float) -> float:
+    """1 / HHI, or 0.0 for an empty portfolio (HHI 0)."""
     return 1.0 / h if h > 0 else 0.0
 
 
-def sector_exposure(index: HoldingsIndex, exposures: dict[str, float]) -> dict[str, float]:
-    """Total-fund exposure summed by sector; "Unknown" is a sector like any other."""
+def effective_n(weights: Mapping[str, float]) -> float:
+    """1 / HHI: number of equally weighted positions with the same HHI."""
+    return effective_n_from_hhi(hhi(weights))
+
+
+def sector_exposure(index: HoldingsIndex, exposures: Mapping[str, float]) -> dict[str, float]:
+    """Total-fund exposure summed by sector; "Unknown" is a sector like any other.
+    O(sum of k over the securities), one ``security_info`` call each."""
     sectors: dict[str, float] = defaultdict(float)
     for ticker, x in exposures.items():
         sectors[index.security_info(ticker)[1] or "Unknown"] += x
@@ -92,7 +93,8 @@ class PortfolioAnalyzer:
     """Look-through exposure and concentration for one Portfolio.
 
     Invariant: every ETF in the portfolio exists in the index. Exposures are
-    computed once in the constructor and reused by every method.
+    computed once in the constructor (and their ranking once, on first use)
+    and reused by every method; the index must not change afterwards.
     """
 
     def __init__(self, index: HoldingsIndex, portfolio: Portfolio):
@@ -102,45 +104,61 @@ class PortfolioAnalyzer:
         self.index = index
         self.portfolio = portfolio
         self.exposures = portfolio.exposures(index)
+        self._ranked: list[tuple[str, float]] | None = None
+        self._sectors: dict[str, float] | None = None
 
     def sectors(self) -> dict[str, float]:
-        """Sector exposure on the total-fund basis."""
-        return sector_exposure(self.index, self.exposures)
+        """Sector exposure on the total-fund basis (computed once, then reused)."""
+        if self._sectors is None:
+            self._sectors = sector_exposure(self.index, self.exposures)
+        return dict(self._sectors)
 
     def report(self) -> ConcentrationReport:
-        """All headline concentration figures."""
+        """All headline concentration figures. Sorts the exposures once
+        (O(U log U)) and reuses the sort for every top-N figure."""
         x = self.exposures
         coverage = sum(x.values())
+        ranked = self.ranked()
         sectors = self.sectors()
-        largest = top_n(x, 1)[0] if x else ("", 0.0)
-        largest_sector = top_n(sectors, 1)[0] if sectors else ("", 0.0)
+        h, sector_h = hhi(x), hhi(sectors)
         return ConcentrationReport(
             distinct_securities=len(x),
             position_records=sum(len(self.index.forward[e]) for e in self.portfolio.allocations),
             equity_coverage=coverage,
             residual=1.0 - coverage,
-            top={n: top_n_sum(x, n) for n in TOP_NS},
-            largest_security=largest,
-            hhi=hhi(x),
-            effective_n=effective_n(x),
-            largest_sector=largest_sector,
-            sector_hhi=hhi(sectors),
-            sector_effective_n=effective_n(sectors),
+            top={n: sum(v for _, v in ranked[:n]) for n in TOP_NS},
+            largest_security=ranked[0] if ranked else ("", 0.0),
+            hhi=h,
+            effective_n=effective_n_from_hhi(h),
+            largest_sector=top_n(sectors, 1)[0] if sectors else ("", 0.0),
+            sector_hhi=sector_h,
+            sector_effective_n=effective_n_from_hhi(sector_h),
             best_single_fund_effective_n=max(effective_n(self.index.forward[e]) for e in self.portfolio.allocations),
         )
+
+    def ranked(self) -> list[tuple[str, float]]:
+        """All exposures, largest first (ties by key); computed once and cached."""
+        if self._ranked is None:
+            self._ranked = top_n(self.exposures, len(self.exposures))
+        return list(self._ranked)
 
     def holders_count(self, ticker: str) -> int:
         """Number of the portfolio's ETFs that hold ``ticker`` (inverted index)."""
         return len(self.portfolio.allocations.keys() & self.index.holders(ticker).keys())
 
     def exposure_table(self) -> list[dict]:
-        """One row per security, largest exposure first: ticker, name, sector,
-        exposure, per-ETF contributions and number of chosen ETFs holding it."""
+        """One row per security, largest exposure first: key, name, sector,
+        exposure, per-ETF contributions and number of chosen ETFs holding it.
+
+        Cost: the sort (O(U log U), shared with ``report``) plus, per row, one
+        inverted-index lookup for contributions and one for metadata, O(1 + k)
+        each, so O(U log U + sum of k) in total.
+        """
         rows = []
-        for ticker, x in top_n(self.exposures, len(self.exposures)):
-            name, sector = self.index.security_info(ticker)
-            contrib = self.portfolio.contributions(self.index, ticker)
-            rows.append(dict(ticker=ticker, name=name, sector=sector, exposure=x,
+        for key, x in self.ranked():
+            name, sector = self.index.security_info(key)
+            contrib = self.portfolio.contributions(self.index, key)
+            rows.append(dict(ticker=key, name=name, sector=sector, exposure=x,
                              n_etfs=len(contrib), contributions=contrib))
         return rows
 

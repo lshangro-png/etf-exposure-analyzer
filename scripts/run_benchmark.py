@@ -23,8 +23,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from etf_analyzer import benchmark as bm  # noqa: E402
+from etf_analyzer.concentration import PortfolioAnalyzer  # noqa: E402
 from etf_analyzer.index import HoldingsIndex, build_inverted, build_records  # noqa: E402
 from etf_analyzer.loader import load_ishares_csv  # noqa: E402
+from etf_analyzer.portfolio import Portfolio  # noqa: E402
 
 RESULTS = ROOT / "results"
 
@@ -43,7 +45,6 @@ def load_real() -> dict:
 def main(quick: bool) -> None:
     repeats = 3 if quick else 7
     nq = 200
-    rng = random.Random(bm.SEED)
     rows: list[dict] = []
     etfs = load_real()
     full_index = HoldingsIndex(etfs)
@@ -51,7 +52,7 @@ def main(quick: bool) -> None:
 
     # 1. Real data: grow E one fund at a time (manifest order).
     for e in range(1, len(names) + 1):
-        forward = {n: full_index.forward[n] for n in names[:e]}
+        forward = {n: dict(full_index.forward[n]) for n in names[:e]}
         wl = bm.workloads(forward, nq, random.Random(bm.SEED + e))
         bm.check_agreement(forward, [t for q in wl.values() for t in q])
         n_records = sum(len(h) for h in forward.values())
@@ -64,7 +65,9 @@ def main(quick: bool) -> None:
                                  U=len(build_inverted(forward)), workload=name, method=method, seconds=sec))
 
     # 2. Real data, all funds: repeated-query totals including index build.
-    forward = full_index.forward
+    #    DERIVED from the medians (build + Q x per-query), not measured end to end;
+    #    the measured end-to-end workload is experiment 2b.
+    forward = {n: dict(h) for n, h in full_index.forward.items()}
     E, N, U = full_index.num_etfs, full_index.num_records, full_index.num_securities
     build = bm.median_time(lambda: build_inverted(forward), repeats)
     per_q = bm.time_queries(forward, bm.workloads(forward, nq, random.Random(bm.SEED))["mixed"], repeats)
@@ -78,6 +81,27 @@ def main(quick: bool) -> None:
     def break_even(t_base: float) -> float | None:
         gain = t_base - per_q["inverted"]
         return build / gain if gain > 0 else None
+
+    # 2b. MEASURED: the exposure table (U lookups) for two real portfolios.
+    inverted, records = build_inverted(forward), build_records(forward)
+    portfolios = {"default IVV/ITOT/IVW": {"IVV": 33.34, "ITOT": 33.33, "IVW": 33.33},
+                  "all 18 equal": {n: 100 / len(names) for n in names}}
+    table = {}
+    for label, pct in portfolios.items():
+        alloc = dict(Portfolio.from_percent(pct, full_index).allocations)
+        ref = bm.contribution_table(forward, alloc, "inverted", inverted=inverted)
+        for m in ("probe", "scan"):
+            assert bm.contribution_table(forward, alloc, m, records=records) == ref, f"{m} table differs"
+        t = {"inverted": bm.median_time(lambda: bm.contribution_table(forward, alloc, "inverted", inverted=inverted), repeats),
+             "probe": bm.median_time(lambda: bm.contribution_table(forward, alloc, "probe"), repeats),
+             "scan": bm.median_time(lambda: bm.contribution_table(forward, alloc, "scan", records=records), 3)}
+        analyzer_time = bm.median_time(lambda: PortfolioAnalyzer(full_index, Portfolio.from_percent(pct, full_index)).exposure_table(), repeats)
+        table[label] = {"securities": len(ref), "seconds": t,
+                        "inverted_including_build": t["inverted"] + build,
+                        "app_exposure_table_seconds": analyzer_time}
+        for method, sec in t.items():
+            rows.append(dict(data="real", experiment="exposure_table", E=len(alloc), N=N, U=len(ref),
+                             workload=label, method=method, seconds=sec))
 
     # 3. Memory and update cost (real data, all funds).
     mem = {
@@ -97,7 +121,9 @@ def main(quick: bool) -> None:
     add_times = sorted(add_largest() for _ in range(repeats))
     update = {"fund_added": largest, "holdings_added": len(etfs[largest]),
               "add_etf_seconds_median": add_times[len(add_times) // 2],
-              "full_rebuild_seconds_median": build}
+              "full_rebuild_seconds_median": bm.median_time(lambda: HoldingsIndex(etfs), repeats),
+              "inverted_only_rebuild_seconds_median": build,
+              "note": "add_etf and full rebuild both maintain forward, inverted and flat records"}
 
     # 4. Synthetic scale experiment (clearly labelled).
     sizes = (1_000, 10_000, 100_000) if quick else (1_000, 10_000, 100_000, 1_000_000)
@@ -131,6 +157,8 @@ def main(quick: bool) -> None:
         "real_full": {"build_seconds": build, "per_query_seconds": per_q,
                       "break_even_queries_vs_probe": break_even(per_q["probe"]),
                       "break_even_queries_vs_scan": break_even(per_q["scan"])},
+        "repeated_total_is_derived": True,
+        "exposure_table_real": table,
         "memory_real_full": mem,
         "update_real": update,
     }
@@ -141,6 +169,10 @@ def main(quick: bool) -> None:
     for m, s in per_q.items():
         print(f"  {m:9s} per query: {s * 1e6:10.2f} us")
     print(f"  break-even vs probe: {rf['break_even_queries_vs_probe']}, vs scan: {rf['break_even_queries_vs_scan']}")
+    for label, r in table.items():
+        print(f"  exposure table [{label}, {r['securities']:,} securities]: "
+              + ", ".join(f"{m} {v * 1e3:.2f} ms" for m, v in r["seconds"].items())
+              + f"; app exposure_table() {r['app_exposure_table_seconds'] * 1e3:.2f} ms")
     print(f"  memory: {mem}")
     print(f"  update: {update}")
     for r in rows:

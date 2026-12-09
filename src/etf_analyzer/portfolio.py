@@ -1,25 +1,32 @@
 """A user portfolio of ETFs and its look-through stock exposure.
 
-Definitions (SPEC.md, section A):
+Definitions (SPEC.md, section 2.5):
 
-    allocation a_i   fraction of the portfolio invested in ETF i (sum a_i = 1)
-    weight w_ij      fraction of ETF i's total market value in stock j
-    exposure e_j     = sum_i a_i * w_ij   (fraction of the whole portfolio)
-    residual         = 1 - sum_j e_j      (cash, derivatives, excluded rows)
+    allocation a_j   fraction of the portfolio invested in ETF j (sum a_j = 1)
+    weight h(j,i)    fraction of ETF j's total market value in security i
+    exposure x(i)    = sum_j a_j * h(j,i)   (fraction of the whole portfolio)
+    residual         = 1 - sum_i x(i) = sum_j a_j * (1 - coverage_j)
+                       (cash, derivatives and excluded rows of the chosen ETFs)
 
-Allocations are entered in percent. Invalid input raises
-``PortfolioError``; it is never silently rescaled.
+Allocations are entered in percent and must sum to 100 % +/- 0.01 pp; any
+other input raises ``PortfolioError``. An accepted total such as 100.01 % is
+then divided by itself so the stored fractions sum to exactly 1 (a change of
+at most 0.01 % of each allocation). This keeps the residual purely
+"non-equity": no unallocated or over-allocated sliver is mixed into it.
 """
 
 from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from .index import HoldingsIndex, normalize_ticker
 
 SUM_TOLERANCE_PCT = 0.01  # allocations must sum to 100 % +/- 0.01 percentage points
+_FLOAT_SLACK = 1e-9       # absorbs float error in sums like 33.34 + 66.67
 
 
 class PortfolioError(ValueError):
@@ -30,14 +37,30 @@ class PortfolioError(ValueError):
 class Portfolio:
     """ETF allocations as fractions of the portfolio.
 
-    Invariants (enforced by ``from_percent``):
-        * every key is an ETF ticker present in the HoldingsIndex used;
+    Invariants (checked in ``__post_init__``, so they hold however the object
+    is built):
         * every value is a finite fraction in (0, 1] (zero allocations are
-          dropped, negative ones rejected: no shorting or leverage);
-        * values sum to 1 within 0.0001 (i.e. 100 % +/- 0.01 pp).
+          dropped by ``from_percent``; negative ones are rejected: no shorting
+          or leverage);
+        * values sum to 1 within 1e-9;
+        * ``allocations`` is a read-only mapping (``MappingProxyType``), so the
+          frozen dataclass is really immutable.
+    Membership of each ETF in a particular ``HoldingsIndex`` is checked by
+    ``from_percent`` and ``PortfolioAnalyzer``, which receive the index.
     """
 
-    allocations: dict[str, float]
+    allocations: Mapping[str, float]
+
+    def __post_init__(self) -> None:
+        alloc = dict(self.allocations)
+        if not alloc:
+            raise PortfolioError("a portfolio needs at least one ETF")
+        bad = [e for e, a in alloc.items() if not (math.isfinite(a) and 0 < a <= 1)]
+        if bad:
+            raise PortfolioError(f"allocations must be fractions in (0, 1]: {sorted(bad)}")
+        if abs(sum(alloc.values()) - 1) > _FLOAT_SLACK:
+            raise PortfolioError(f"allocations must sum to 1, got {sum(alloc.values())}")
+        object.__setattr__(self, "allocations", MappingProxyType(alloc))
 
     @classmethod
     def from_percent(cls, percents: dict[str, float], index: HoldingsIndex) -> "Portfolio":
@@ -45,8 +68,8 @@ class Portfolio:
 
         Raises:
             PortfolioError: listing every problem found (unknown ETF,
-            non-numeric/NaN, negative, above 100, nothing allocated, or a
-            total that is not 100 %).
+            non-numeric/NaN, negative, above 100, listed twice, nothing
+            allocated, or a total outside 100 % +/- 0.01 pp).
         """
         problems: list[str] = []
         clean: dict[str, float] = {}
@@ -74,17 +97,17 @@ class Portfolio:
         if not problems:
             if not clean:
                 problems.append("allocate a positive percentage to at least one ETF")
-            elif abs(total - 100) > SUM_TOLERANCE_PCT + 1e-9:  # 1e-9 absorbs float error
+            elif abs(total - 100) > SUM_TOLERANCE_PCT + _FLOAT_SLACK:
                 problems.append(f"allocations sum to {total:.2f}%, not 100%")
         if problems:
             raise PortfolioError("; ".join(problems))
-        return cls({etf: pct / 100 for etf, pct in clean.items()})
+        return cls({etf: pct / total for etf, pct in clean.items()})
 
     def exposures(self, index: HoldingsIndex) -> dict[str, float]:
-        """Look-through exposure e_j for every stock held by any chosen ETF.
+        """Look-through exposure x(i) for every security held by any chosen ETF.
 
-        Uses the forward index: for each ETF i, add a_i * w_ij to stock j.
-        Time O(sum of h_i over chosen ETFs).
+        Uses the forward index: for each ETF j, add a_j * h(j,i) to security i.
+        Time O(sum of h_j over chosen ETFs).
         """
         exposure: dict[str, float] = defaultdict(float)
         for etf, a in self.allocations.items():
@@ -92,15 +115,16 @@ class Portfolio:
                 exposure[ticker] += a * w
         return dict(exposure)
 
-    def contributions(self, index: HoldingsIndex, ticker: str) -> dict[str, float]:
-        """Per-ETF contribution a_i * w_ij to stock j, via the inverted index.
+    def contributions(self, index: HoldingsIndex, key: str) -> dict[str, float]:
+        """Per-ETF contribution a_j * h(j,i) to security i, via the inverted index.
 
-        Only ETFs that are both in the portfolio and hold the stock appear.
-        Time O(1 + k).
+        Only ETFs that are both in the portfolio and hold the security appear;
+        they add up to x(i). Time O(1 + k).
         """
-        holders = index.holders(ticker)
+        holders = index.inverted.get(normalize_ticker(key), {})
         return {etf: self.allocations[etf] * w for etf, w in holders.items() if etf in self.allocations}
 
     def residual(self, index: HoldingsIndex) -> float:
-        """Share of the portfolio not in any included equity holding."""
+        """Share of the portfolio not in any included equity holding:
+        sum_j a_j * (1 - coverage_j), computed as 1 - sum_i x(i)."""
         return 1.0 - sum(self.exposures(index).values())
