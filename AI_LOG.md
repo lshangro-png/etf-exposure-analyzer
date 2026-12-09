@@ -14,9 +14,15 @@ treated as final; they will be updated after review.
   Concentration Risk Analyzer after the instructor's pre-proposal feedback,
   check it against the SI 507 rubric, and draft a detailed development prompt
   for a coding assistant.
-- **What I kept:** [pending review]
-- **What I changed:** [pending review]
-- **Why:** [pending review]
+- **Who wrote what:** I wrote the overall approach for the project myself;
+  ChatGPT's role was to refine and polish my ideas into a complete written
+  proposal and development prompt.
+- **What I kept:** My own overall plan, as the basis of the proposal.
+- **What ChatGPT changed:** It refined, organized and improved the wording of
+  my plan so that it read as a complete proposal; it did not originate the
+  project direction.
+- **Why:** The ideas were mine; I used ChatGPT to make the proposal clearer
+  and more complete.
 - Known decision from this stage (stated by the student in the prompt for
   Session 2): the instructor's optional suggestion of an API pipeline for
   judging earnings reports was **not** included, because it is not required
