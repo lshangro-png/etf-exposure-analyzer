@@ -161,6 +161,7 @@ and is kept with weight 0 (it counts as a name in Jaccard, adds no money). Per-f
 | a(j) = `Portfolio.allocations` | user's allocation to ETF j, a fraction (accepted percentages ÷ their total) | exactly 1 | exposure |
 | x(i) = `Portfolio.exposures` | Σ_j a(j)·h(j,i) | Σ_j a(j)·coverage(j) < 1 | exposure, top-N, sectors |
 | residual | 1 − Σ_i x(i) = Σ_j a(j)·(1 − coverage(j)) | | shown as "Not in equity analysis" |
+| p(i) | x(i) ÷ Σ_k x(k) | 1 | HHI, effective holdings |
 
 The **residual** is the share of the portfolio in fund assets *not included
 in the equity analysis*: cash, money market, collateral, futures and swaps
@@ -168,7 +169,6 @@ in the equity analysis*: cash, money market, collateral, futures and swaps
 by the cleaning rules (2.4). That includes some equity rows (no ticker,
 invalid value, ambiguous identifier, warrants), so the residual is not
 necessarily all non-equity.
-| p(i) | x(i) ÷ Σ_k x(k) | 1 | HHI, effective holdings |
 
 Why recompute h: the issuer rounds weights to 0.01 percentage points (in the
 ITOT file over half the holdings show `0.00`). The recomputed weight must
