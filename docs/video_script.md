@@ -30,17 +30,19 @@ numbers off the screen instead.
 
 **Action:** Concentration & Comparison page (Portfolio B defaults to IVV 100 %).
 
-> "Here I compare it with just holding IVV. IVV alone has 505 stocks but
-> effective holdings of 51.4 and a top-10 share of 35.8 percent. My three-fund
+> "Here I compare it with just holding IVV — the box at the top says it in one
+> sentence. IVV alone has 505 stocks but effective holdings of 51.4 and a
+> top-10 share of 35.8 percent. My three-fund
 > mix has *more* stocks, but its top-10 share goes up to 41.8 percent. Adding the
 > growth fund doubled down on Apple, Microsoft and Nvidia."
 
-**Action:** ETF Overlap page. Point at the weighted-overlap heatmap, then the pair detail IVV vs ITOT.
+**Action:** ETF Overlap page. The pair detail (IVV vs ITOT) is at the top; then scroll down to the weighted-overlap heatmap.
 
 > "The overlap page explains why. IVV and ITOT share only 21 percent of their
 > names — that's Jaccard — but 89 percent of their money — that's weighted
 > overlap, the sum of the smaller weight for each shared stock. ITOT's extra
-> 1,900 names are tiny."
+> 1,900 names are tiny. The heatmap below shows the same comparison for all
+> eighteen funds."
 
 **Action:** Stock Lookup page, type `NVDA` (then `AAPL`).
 
@@ -61,11 +63,13 @@ numbers off the screen instead.
 > O(N), O(E) and O(1 + k) after an O(N) build.
 > Measured on my real data: 0.21 microseconds per lookup with the index, 1.5
 > with probing, 400 with the scan. For one search a user would not notice — I
-> say that in the SPEC. So I also measured a real workload: building the
-> exposure table, one lookup per stock. For my default portfolio that takes
-> 2.2 milliseconds with the index, 6.3 with probing, and almost a second with
-> the scan, on every click. Against probing, the index is only a few times
-> faster here and costs 1.6 milliseconds and 0.76 megabytes to build; its
+> say that in the SPEC. So I also measured a controlled workload: the core of
+> the exposure table — exposures, sorting, and one lookup per stock. For my
+> default portfolio that takes 2.2 milliseconds with the index, 6.3 with
+> probing, and almost a second with the scan. The complete production function,
+> with names and sectors, takes about 6 milliseconds with the index, and I did
+> not benchmark the page rendering itself. Against probing, the index is only a
+> few times faster here and costs 1.6 milliseconds and 0.76 megabytes to build; its
 > advantage grows with the number of funds — in my synthetic test with a
 > million records and 2,000 funds, probing takes 185 microseconds while the
 > index stays under one."

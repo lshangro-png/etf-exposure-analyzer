@@ -55,8 +55,8 @@ HELP = {
     "effective": "1 ÷ HHI: how many equally weighted stocks would be just as concentrated. "
                  "Lower than the stock count when a few stocks dominate.",
     "sector": "Share of the portfolio in each sector; 'Unknown' is kept when the fund gives no sector.",
-    "coverage": "Share of the portfolio in the stocks analysed. The rest is the funds' cash, futures, "
-                "swaps and excluded rows.",
+    "coverage": "Share of the portfolio in the stocks analysed. The rest (the residual) is fund assets not "
+                "included in the equity analysis: cash, futures, swaps and rows excluded by the cleaning rules.",
     "top10": "Sum of the 10 largest stock exposures, as a share of the whole portfolio.",
 }
 NOT_RISK = ("These numbers describe **how your money is spread across stocks**. They are not statistical "
@@ -202,7 +202,7 @@ def page_exposure(sig: tuple, portfolio: Portfolio):
         bar_chart(top, "Exposure", "Stock", "Top 15 stocks (share of portfolio)", tooltip_extra=["Name"])
     with right:
         sectors = pd.DataFrame(sorted(analyzer.sectors().items(), key=lambda kv: -kv[1]), columns=["Sector", "Exposure"])
-        sectors.loc[len(sectors)] = ["Cash, futures & excluded", r.residual]
+        sectors.loc[len(sectors)] = ["Not in equity analysis", r.residual]
         bar_chart(sectors, "Exposure", "Sector", "Sector exposure")
 
     st.subheader("Where each top stock comes from")
@@ -230,7 +230,8 @@ def page_exposure(sig: tuple, portfolio: Portfolio):
         st.markdown(r"""
 - **Exposure** to stock *i*: $x_i = \sum_j a_j \, h_{j,i}$, where $a_j$ is your allocation to ETF *j* and
   $h_{j,i}$ is the stock's weight in that ETF as a share of the ETF's **total** assets (cash included).
-  So $\sum_i x_i$ = coverage, and the rest is the funds' cash, futures and excluded rows.
+  So $\sum_i x_i$ = coverage; the rest (the residual) is fund assets not included in the equity analysis:
+  cash, futures, swaps and rows the cleaning rules excluded (including a few equity rows without a usable ticker).
 - **Concentration** uses each stock's share of the *stock part* of the portfolio, $p_i = x_i / \sum_k x_k$:
   HHI $= \sum_i p_i^2$, effective holdings $= 1/\text{HHI}$. Top-N and sectors use $x_i$.
 - Stocks are matched across funds by ticker (the files have no CUSIP/ISIN). If funds use one ticker for
@@ -465,13 +466,18 @@ def page_benchmark(index: HoldingsIndex):
                 help="Build time ÷ time saved per lookup.")
     table = s.get("exposure_table_real", {})
     if table:
-        st.markdown("**A real workload: building the exposure table** (one lookup per stock in the portfolio; "
-                    "measured end to end)")
+        st.markdown("**A controlled workload: the core of the exposure table** — exposures, sort, and one lookup "
+                    "per stock in the portfolio, timed with each method on the real data.")
         names = {"inverted": "inverted index", "probe": "dictionary probing", "scan": "full scan"}
         tdf = pd.DataFrame([{"Run": f"{label} ({r['securities']:,} stocks) · {names[m]}", "Method": m, "ms": sec * 1e3}
                             for label, r in table.items() for m, sec in r["seconds"].items()])
-        log_bars(tdf, "ms", "Run", "Time to build the exposure table", "milliseconds (log scale)", 0.1, ",.1f",
+        log_bars(tdf, "ms", "Run", "Controlled exposure-table workload", "milliseconds (log scale)", 0.1, ",.1f",
                  {"inverted": BLUE, "probe": GREY, "scan": RED}, "Method")
+        prod = ", ".join(f"{label}: {r['app_exposure_table_seconds'] * 1e3:.1f} ms" for label, r in table.items()
+                         if "app_exposure_table_seconds" in r)
+        st.caption("Not included: names and sectors, input validation and page rendering. The complete production "
+                   f"function (`PortfolioAnalyzer.exposure_table()`, index only) took {prod}. The app caches results "
+                   "per portfolio; page rendering time in the browser is not benchmarked.")
     with st.expander("Per-lookup timings as ETFs are added, and the synthetic scale test"):
         q = df[(df.data == "real") & (df.experiment == "query_vs_E")].copy()
         q["µs per query"] = q.seconds * 1e6
@@ -495,8 +501,8 @@ def page_benchmark(index: HoldingsIndex):
                    f"({up['holdings_added']:,} holdings) with add_etf: {up['add_etf_seconds_median'] * 1e3:.2f} ms vs "
                    f"rebuilding the whole HoldingsIndex: {up['full_rebuild_seconds_median'] * 1e3:.2f} ms.")
     st.markdown("**Reading the results honestly.** One interactive lookup takes well under a millisecond with "
-                "probing or the index, so a single search feels the same. The index helps when a page needs "
-                "thousands of lookups (the exposure table) and as the number of funds grows; against probing on "
+                "probing or the index, so a single search feels the same. The index helps when a task needs "
+                "thousands of lookups (the controlled exposure-table workload above) and as the number of funds grows; against probing on "
                 "today's 18 funds the gain is a small constant factor. Full scan is the only method that is "
                 "slow at this size.")
     env = s["environment"]
@@ -539,7 +545,7 @@ def page_data(index: HoldingsIndex, etfs, funds, log):
         st.markdown("""
 - **h(j,i)** — weight of security *i* in ETF *j* = market value / ETF's **total** market value (all rows, including cash). Not renormalised.
 - **q(j,i)** — equity-normalised weight = h / Σ h over the ETF's kept equities. Used only for weighted overlap.
-- **x(i)** — portfolio exposure = Σ_j allocation(j) × h(j,i). Σ x(i) = equity coverage; the rest is residual (cash, derivatives, excluded rows).
+- **x(i)** — portfolio exposure = Σ_j allocation(j) × h(j,i). Σ x(i) = equity coverage; the rest is the **residual**: fund assets not included in the equity analysis (cash, money market, collateral, futures and swaps at market value, and rows excluded by the cleaning rules — which include a few equity rows with no usable ticker). It is not necessarily all non-equity.
 - **p(i)** — x(i) / Σ x; **HHI** = Σ p(i)²; **effective holdings** = 1/HHI.
 - **Allocations** — must total 100% ± 0.01; an accepted total such as 100.01% is scaled to exactly 100%.
 - **Identifier** — ticker (the files carry no CUSIP/ISIN). Same ticker + same name after removing spelling differences (case, punctuation, Inc/Corp…) = one security; otherwise kept apart as `TICKER~NAME`. Share classes (GOOGL vs GOOG) stay separate: exposure is security-level, not company-level.

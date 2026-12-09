@@ -65,8 +65,8 @@ def main(quick: bool) -> None:
                                  U=len(build_inverted(forward)), workload=name, method=method, seconds=sec))
 
     # 2. Real data, all funds: repeated-query totals including index build.
-    #    DERIVED from the medians (build + Q x per-query), not measured end to end;
-    #    the measured end-to-end workload is experiment 2b.
+    #    DERIVED from the medians (build + Q x per-query), not measured directly;
+    #    the measured controlled workload is experiment 2b.
     forward = {n: dict(h) for n, h in full_index.forward.items()}
     E, N, U = full_index.num_etfs, full_index.num_records, full_index.num_securities
     build = bm.median_time(lambda: build_inverted(forward), repeats)
@@ -82,7 +82,8 @@ def main(quick: bool) -> None:
         gain = t_base - per_q["inverted"]
         return build / gain if gain > 0 else None
 
-    # 2b. MEASURED: the exposure table (U lookups) for two real portfolios.
+    # 2b. MEASURED: controlled exposure-table workload (exposures, sort, U lookups)
+    #     with each method, plus the complete production exposure_table() (index only).
     inverted, records = build_inverted(forward), build_records(forward)
     portfolios = {"default IVV/ITOT/IVW": {"IVV": 33.34, "ITOT": 33.33, "IVW": 33.33},
                   "all 18 equal": {n: 100 / len(names) for n in names}}

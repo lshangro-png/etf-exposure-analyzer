@@ -1,10 +1,11 @@
 # Final verification log
 
-Latest run: 2026-12-09, candidate commit `538ab31` (final review). Machine:
+Latest run: 2026-12-09, candidate commit `538ab31` (final review), with the
+dependency and wording refinements checked again afterwards (below). Machine:
 macOS 15.6.1, Apple arm64, Python 3.13.9 (Anaconda interpreter used to create
-the venv; the macOS system `python3` is 3.9.6, below the README's 3.10
-minimum, and was not used). Streamlit 1.68.0 was installed by
-`pip install -r requirements.txt`.
+the venv; the macOS system `python3` is 3.9.6, below the README's 3.11
+minimum, and was not used). `pip install -r requirements.txt` installed
+Streamlit 1.68.0, pandas 3.1.2, altair 6.4.0 and pytest 9.2.0.
 
 ## Fresh environment (clone of the committed candidate into an empty folder)
 
@@ -18,6 +19,26 @@ minimum, and was not used). Streamlit 1.68.0 was installed by
 | `python -m pytest` | **184 passed**, 0 failed, 0 skipped (22.7 s) |
 | `python scripts/run_benchmark.py --quick` | ran; inverted 0.22 µs, probe 1.55 µs, scan 384 µs per lookup; build 1.55 ms; exposure table (default portfolio) 2.22 / 5.68 / 924 ms — consistent with the committed full run |
 | `streamlit run app.py` (port 8502) | server healthy (`/_stcore/health` → 200); Stock Lookup with input `adro` warned that the ticker names 2 securities and offered both; other modes exercised by `tests/test_app.py` in the same clone |
+
+## Continuous integration (GitHub Actions)
+
+- Workflow `tests` (`.github/workflows/tests.yml`, Ubuntu, Python 3.12, no
+  credentials, no data download) ran on the push of commit `a3ba802` on
+  2026-12-09: run 48238082997, **success**, 29 s — `166 passed, 18 skipped`
+  (the skipped tests need the iShares files). It installed the same package
+  versions as the local runs (Streamlit 1.68.0, pandas 3.1.2, altair 6.4.0,
+  numpy 2.5.5, pytest 9.2.0).
+
+## Dependency reproducibility
+
+- `requirements.txt` lists every directly imported third-party package with
+  bounds starting at the tested versions; `requirements-lock.txt` pins the
+  exact versions of all 37 installed packages.
+- In the clean clone (with data), separate fresh virtual environments built
+  from each file both gave **184 passed** (Python 3.13.9).
+- Minimum Python: 3.11 for `requirements.txt` (Streamlit 1.68 and pandas 3
+  require it); 3.12 for the lock file (numpy 2.5.5 requires it). Python 3.11
+  itself was not tested.
 
 ## Development environment checks
 
@@ -39,8 +60,8 @@ minimum, and was not used). Streamlit 1.68.0 was installed by
 
 - The SEC EDGAR page was not exercised live (needs the user's own contact
   `SEC_USER_AGENT`); its logic is covered by offline tests only.
-- The GitHub Actions workflow has not run yet (it runs after the next push).
-- `requirements.txt` asks for Streamlit ≥ 1.50; only 1.68 was tested.
+- GitHub Actions runs only the offline tests (no data download in CI); the
+  real-data tests and app tests were run locally and in the clean clone.
 - Not tested on Windows; Windows activation commands are documented but
   unverified.
 - Timings vary between runs by roughly ±10–50 % for millisecond-scale

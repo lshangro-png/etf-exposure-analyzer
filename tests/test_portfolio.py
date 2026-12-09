@@ -70,7 +70,7 @@ def test_rounding_tolerance_is_one_hundredth_of_a_point(ab_index):
         Portfolio.from_percent({"A": 33.34, "B": 66.68}, ab_index)  # 100.02 rejected
 
 
-def test_accepted_rounding_is_divided_out_so_residual_is_pure_non_equity(cash_index):
+def test_accepted_rounding_is_divided_out_so_residual_is_only_the_funds_unanalysed_part(cash_index):
     # 60.005 + 40.004 = 100.009 % is within tolerance; stored fractions sum to exactly 1.
     p = Portfolio.from_percent({"A": 60.005, "B": 40.004}, cash_index)
     assert sum(p.allocations.values()) == pytest.approx(1.0, abs=1e-15)

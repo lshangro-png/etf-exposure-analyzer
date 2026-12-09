@@ -5,14 +5,17 @@ Definitions (SPEC.md, section 2.5):
     allocation a_j   fraction of the portfolio invested in ETF j (sum a_j = 1)
     weight h(j,i)    fraction of ETF j's total market value in security i
     exposure x(i)    = sum_j a_j * h(j,i)   (fraction of the whole portfolio)
-    residual         = 1 - sum_i x(i) = sum_j a_j * (1 - coverage_j)
-                       (cash, derivatives and excluded rows of the chosen ETFs)
+    residual         = 1 - sum_i x(i) = sum_j a_j * (1 - coverage_j):
+                       the chosen funds' assets not included in the equity
+                       analysis (cash, derivatives and rows excluded by
+                       cleaning, which can include equity rows)
 
 Allocations are entered in percent and must sum to 100 % +/- 0.01 pp; any
 other input raises ``PortfolioError``. An accepted total such as 100.01 % is
 then divided by itself so the stored fractions sum to exactly 1 (a change of
-at most 0.01 % of each allocation). This keeps the residual purely
-"non-equity": no unallocated or over-allocated sliver is mixed into it.
+at most 0.01 % of each allocation). This keeps the residual equal to the
+funds' assets outside the equity analysis: no unallocated or over-allocated
+sliver is mixed into it.
 """
 
 from __future__ import annotations

@@ -49,7 +49,8 @@ measures overlap and concentration.
   100, for unknown ETFs, listed twice, or that do not sum to 100 % ± 0.01 are
   rejected with a message. An accepted total (99.99–100.01 %) is divided by
   itself so the fractions sum to exactly 1 (each allocation changes by at most
-  0.01 % of itself); hence the residual is purely the funds' non-equity part.
+  0.01 % of itself); hence the residual contains only the funds' assets that
+  are not in the equity analysis (no unallocated or over-allocated sliver).
   `Portfolio` checks its invariants on construction and its allocations are
   read-only [test_portfolio.py, test_app.py].
 - G5. x(i) = Σ_j a(j)·h(j,i) to within 1e-10 (falsification line, Section 4)
@@ -159,7 +160,14 @@ and is kept with weight 0 (it counts as a name in Jaccard, adds no money). Per-f
 | q(j,i) = `HoldingsIndex.normalized` | h(j,i) ÷ Σ_i h(j,i) | 1 | weighted overlap only |
 | a(j) = `Portfolio.allocations` | user's allocation to ETF j, a fraction (accepted percentages ÷ their total) | exactly 1 | exposure |
 | x(i) = `Portfolio.exposures` | Σ_j a(j)·h(j,i) | Σ_j a(j)·coverage(j) < 1 | exposure, top-N, sectors |
-| residual | 1 − Σ_i x(i) = Σ_j a(j)·(1 − coverage(j)) | | shown as "Cash, futures & excluded" |
+| residual | 1 − Σ_i x(i) = Σ_j a(j)·(1 − coverage(j)) | | shown as "Not in equity analysis" |
+
+The **residual** is the share of the portfolio in fund assets *not included
+in the equity analysis*: cash, money market, collateral, futures and swaps
+(their market value; notional exposure is not counted) and every row excluded
+by the cleaning rules (2.4). That includes some equity rows (no ticker,
+invalid value, ambiguous identifier, warrants), so the residual is not
+necessarily all non-equity.
 | p(i) | x(i) ÷ Σ_k x(k) | 1 | HHI, effective holdings |
 
 Why recompute h: the issuer rounds weights to 0.01 percentage points (in the
@@ -286,17 +294,28 @@ Real snapshot, E = 18, N = 13,171, U = 3,032:
 | build | 1.55 ms | – | – |
 | retained memory (tracemalloc) | 0.76 MB | forward index 0.34 MB | records list 0.82 MB |
 
-**Measured end to end — the exposure table** (exposures, sort and one lookup
-per security; all three methods produce identical tables, checked before
-timing; scan median of 3):
+Three levels are kept apart below; only the first compares the methods.
+
+1. **Controlled exposure-table workload** (`benchmark.contribution_table`,
+   measured with each method): compute x(i) from the forward index, sort, then
+   one holders lookup per security keeping the portfolio's ETFs. No names or
+   sectors, no input validation. All three methods produce identical tables,
+   checked before timing; scan median of 3.
 
 | Portfolio | Securities | Inverted | B2 probe | B1 scan |
 |---|---|---|---|---|
 | IVV / ITOT / IVW (app default) | 2,409 | 2.15 ms | 6.33 ms | 968 ms |
 | all 18 funds, equal weight | 3,032 | 4.62 ms | 9.04 ms | 1,227 ms |
 
-The production `PortfolioAnalyzer.exposure_table()` (which also fetches
-names and sectors) took 6.2 ms and 19.4 ms for the same two portfolios.
+2. **Complete production function** (index only): `Portfolio.from_percent` +
+   `PortfolioAnalyzer(...).exposure_table()`, which adds validation, analyzer
+   construction and a name/sector lookup per row. Median 6.2 ms and 19.4 ms
+   for the same two portfolios in the full run (6.4 ms and 9.9 ms in a later
+   quick run: millisecond figures vary between runs).
+3. **Streamlit runtime** is **not benchmarked**. The app caches the analysis
+   per distinct portfolio, so repeat visits skip level 2 entirely, and the time
+   a page takes in the browser is dominated by rendering charts and tables,
+   which no method choice affects.
 
 - Break-even including build (derived: build + Q × per-lookup median): vs
   scan after **≈ 4** lookups; vs probe after **≈ 1,245** lookups.
@@ -311,10 +330,12 @@ names and sectors) took 6.2 ms and 19.4 ms for the same two portfolios.
 
 **Where the choice matters, honestly stated.** One interactive lookup takes
 about a microsecond with the index or probing, so a single search feels the
-same. On a real page that needs every security's contributions, the index
-saves about 4 ms per refresh against probing (2–3×) and about a second
-against scanning; Streamlit reruns on every input change, so scanning would
-make the page visibly slow while probing would not. The index's advantage
+same. In the controlled exposure-table workload, which needs every
+security's contributions, the index saves about 4 ms against probing (2–3×)
+and about a second against scanning. In the app this work runs once per new
+portfolio (results are cached); a scan-based version would add about a
+second each time the portfolio changes, a probe-based one a few
+milliseconds. The index's advantage
 over probing grows with E (synthetic: 0.35 µs at E = 2 → 185 µs at
 E = 2,000, while the index stays under 1 µs). The price is O(N) extra memory
 (0.76 MB), a 1.55 ms build, and keeping the indexes consistent on updates

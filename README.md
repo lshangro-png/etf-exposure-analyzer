@@ -30,20 +30,22 @@ build log: [`AI_LOG.md`](AI_LOG.md) · offline tests run on every push (GitHub A
 | ETF Overlap | Pair detail (common / unique stocks, Jaccard vs weighted overlap, a computed one-line finding); heatmaps for any set of funds |
 | Stock Lookup | Type a ticker: every ETF holding it, its weight there, and how much each ETF adds to your exposure (inverted index); tickers that name two securities offer each one |
 | Concentration & Comparison | Compare two portfolios: top-1/5/10/20, HHI, effective holdings, sector mix, biggest exposure changes |
-| Algorithm Benchmark | How scan, probing and the inverted index find a stock; measured timings on real and (labelled) synthetic data, including the full exposure-table workload |
+| Algorithm Benchmark | How scan, probing and the inverted index find a stock; measured timings on real and (labelled) synthetic data, including a controlled exposure-table workload |
 | Data & Method | Sources, as-of dates, cleaning report and definitions |
 | Fundamentals (experimental) | SEC EDGAR revenue / net income for top holdings; off unless you set `SEC_USER_AGENT` |
 
 ## Quick start
 
-Requires Python 3.10 or newer and internet access for the data download.
+Requires Python 3.11 or newer (Streamlit 1.68 needs it; fully verified on 3.13,
+offline tests also on 3.12 in CI) and internet access for the data download.
 
 ```bash
 git clone https://github.com/lshangro-png/etf-exposure-analyzer.git
 cd etf-exposure-analyzer
 python3 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt      # or, for the exact verified versions (Python 3.12+):
+                                     #   pip install -r requirements-lock.txt
 python scripts/fetch_holdings.py     # downloads 18 official iShares files (~2.3 MB)
 python scripts/load_summary.py       # prints records read / kept / excluded per ETF
 python -m pytest                     # full test suite
@@ -104,10 +106,13 @@ On the real 18-fund snapshot (13,171 records) a lookup takes 0.21 µs with the
 inverted index, 1.45 µs probing each fund, and 400 µs scanning every record;
 building the index costs 1.55 ms and 0.76 MB. For a single search on today's
 data the choice between the index and probing barely matters (break-even
-≈ 1,245 lookups). Measured end to end, building the exposure table for the
-default IVV/ITOT/IVW portfolio (2,409 securities) takes 2.2 ms with the index,
-6.3 ms probing and 968 ms scanning: the index beats probing by a small constant
-factor here and avoids the scan's one-second refresh. The gap grows with the
+≈ 1,245 lookups). In a controlled exposure-table workload (exposures, sort
+and one lookup per security; no names, validation or UI) for the default
+IVV/ITOT/IVW portfolio (2,409 securities) the index takes 2.2 ms, probing
+6.3 ms and scanning 968 ms: the index beats probing by a small constant factor
+and avoids the scan's one-second cost. The complete production function
+(`PortfolioAnalyzer.exposure_table()`, index only) takes about 6 ms; Streamlit
+page time is not benchmarked (results are cached per portfolio). The gap grows with the
 number of funds: in a synthetic test with 1,000,000 records probing takes
 185 µs and scanning 37 ms per lookup, the index under 1 µs. Details and
 caveats: `SPEC.md` §3.

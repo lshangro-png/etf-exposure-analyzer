@@ -11,7 +11,9 @@ Weight convention (used throughout the project):
     sum of the "Market Value" column over every row of the iShares file
     (equities, cash, money-market, collateral). 0.0801 means 8.01 %.
     Equity weights are therefore NOT renormalised to sum to 1; the gap
-    ``1 - ETF.equity_weight_total`` is the fund's non-equity residual.
+    ``1 - ETF.equity_weight_total`` is the fund's residual: assets not included
+    in the equity analysis (cash, derivatives and rows excluded by cleaning,
+    which can include equity rows), not necessarily all non-equity.
 """
 
 from __future__ import annotations

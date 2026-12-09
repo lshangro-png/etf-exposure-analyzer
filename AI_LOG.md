@@ -211,18 +211,21 @@ any manual edits inside them is **[needs student confirmation]**.
     merged instead of excluded. Distinct securities: 3,031 → 3,032.
   - *Allocation tolerance:* totals within 100 % ± 0.01 were used unscaled, so
     up to 0.01 % of the portfolio could leak into or out of the "residual".
-    Accepted totals are now divided by themselves; the residual is purely the
-    funds' non-equity part.
+    Accepted totals are now divided by themselves; the residual is now only
+    the part of the funds not included in the equity analysis (cash,
+    derivatives and excluded rows — not necessarily non-equity).
   - *Invariants:* `Portfolio.allocations` and the index's public dictionaries
     were mutable despite documented invariants; they are now read-only views,
     and `Portfolio` validates itself on construction. Removing the last fund
     and replacing a fund are tested.
   - *Complexity and evidence:* SPEC §3.4 rewritten (exposure table cost
     includes the shared exposure pass and sort; weighted overlap with and
-    without normalisation; incremental updates vs the flat B1 records). The
-    exposure-table workload is now measured end to end instead of being
-    derived from per-lookup medians: 2.15 ms (index) vs 6.33 ms (probe) vs
-    968 ms (scan) for the default portfolio — the index's lead over probing
+    without normalisation; incremental updates vs the flat B1 records). A
+    controlled exposure-table workload (exposures, sort, one lookup per
+    security) is now measured with each method instead of being derived from
+    per-lookup medians: 2.15 ms (index) vs 6.33 ms (probe) vs 968 ms (scan)
+    for the default portfolio; the complete production function is timed
+    separately and Streamlit page time is not benchmarked — the index's lead over probing
     is 2–3×, smaller than the earlier derived estimate (~7×). The update
     benchmark now compares `add_etf` with a full `HoldingsIndex` rebuild
     (2.80 ms vs 11.86 ms) instead of with the inverted index alone.
@@ -244,8 +247,15 @@ any manual edits inside them is **[needs student confirmation]**.
   - *Fundamentals:* still not verified against live SEC responses (that would
     need my contact details as `SEC_USER_AGENT`); kept experimental, off by
     default, and labelled as not yet live-verified.
+- **Final refinements (same day, at my request, no new features):** the
+  residual is described as fund assets not included in the equity analysis
+  (not necessarily non-equity); benchmark text separates the controlled
+  exposure-table workload, the complete production function and the
+  (unbenchmarked) Streamlit runtime; `requirements.txt` bounds set to the
+  tested versions and an exact `requirements-lock.txt` added; Fundamentals
+  kept experimental (no live SEC validation was done).
 - **Verification:** see `docs/final_verification.md` (fresh clone, download,
-  tests, benchmark, app).
+  tests, benchmark, app, GitHub Actions run).
 - **What I kept / changed / why:** **[needs student confirmation — to be
   written by the student after reviewing these changes]**
 

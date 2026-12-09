@@ -1,4 +1,8 @@
-# Core analysis uses only the Python standard library.
-# The dashboard and test suite need these (pandas and altair come with streamlit).
-streamlit>=1.50
-pytest>=8.0
+# Core analysis (src/etf_analyzer) uses only the Python standard library.
+# The dashboard imports streamlit, pandas and altair directly; pytest runs the tests.
+# Bounds = the major versions the project was verified with (see requirements-lock.txt
+# for the exact versions; lower bounds are the tested versions, older ones untested).
+streamlit>=1.68,<2
+pandas>=3.1,<4
+altair>=6.4,<7
+pytest>=9.2,<10
