@@ -16,11 +16,7 @@ the A requirement (4 of 5 Strong) appears met with margin. The weakest claim
 is Complexity and Scale at the Exceptional level.
 
 ## Remaining actions for the student
-1. Review the final-review changes (AI_LOG Session 6) and write your own
-   "kept / changed / why" for Session 6; confirm the Session 1 date and the
-   ChatGPT models of Sessions 1 and 5, and whether you edited any code by hand.
-2. Authorize pushing the final commit to GitHub (the Actions workflow then runs).
-3. Record the 3–5 minute video (`docs/video_script.md`) and submit the repo
+1. Record the 3–5 minute video (`docs/video_script.md`) and submit the repo
    link + video on Canvas.
-4. Optional: set `SEC_USER_AGENT` and try the Fundamentals page if you want
+2. Optional: set `SEC_USER_AGENT` and try the Fundamentals page if you want
    to show it; it is not needed for the rubric.
