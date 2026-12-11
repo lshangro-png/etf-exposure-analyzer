@@ -3,9 +3,13 @@
 They check that every page renders without an exception on the real snapshot,
 that invalid allocations show an error instead of crashing, and that the
 Stock Lookup page handles absent and blank tickers. Skipped when the real
-data has not been downloaded.
+data has not been downloaded. Nothing here assumes a particular download
+date, security count or ticker collision: values are taken from whatever
+snapshot is loaded, and the benchmark-dataset warning is driven by
+controlled inputs.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -15,6 +19,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app.py")
+RAW = ROOT / "data" / "raw"
 pytestmark = pytest.mark.skipif(not list((ROOT / "data" / "raw").glob("*_holdings.csv")),
                                 reason="real data not downloaded; run scripts/fetch_holdings.py")
 TECH_PAGES = ["Algorithm Benchmark"]
@@ -46,8 +51,24 @@ def test_invalid_allocation_shows_error_not_crash():
     assert any("sum to" in e.value for e in at.error)
 
 
-@pytest.mark.parametrize("ticker, expect", [("NVDA", "NVDA"), ("NOTREAL", "not held"), ("", "Enter a ticker")])
+def loaded_index():
+    from etf_analyzer.index import HoldingsIndex
+    from etf_analyzer.loader import load_directory
+    return HoldingsIndex(load_directory(RAW))
+
+
+def held_ticker():
+    """A plain (unsplit) ticker present in the loaded snapshot: the largest
+    holding of the first fund, so the test does not depend on the date."""
+    idx = loaded_index()
+    fund = idx.forward[sorted(idx.forward)[0]]
+    return max((k for k in fund if "~" not in k), key=fund.get)
+
+
+@pytest.mark.parametrize("ticker, expect", [("HELD", "HELD"), ("NOTREAL", "not held"), ("", "Enter a ticker")])
 def test_stock_lookup_inputs(ticker, expect):
+    if ticker == "HELD":
+        ticker = expect = held_ticker()
     at = run_page("Stock Lookup")
     at.text_input[0].set_value(ticker).run()
     assert not at.exception
@@ -56,20 +77,39 @@ def test_stock_lookup_inputs(ticker, expect):
 
 
 def test_split_ticker_lookup_offers_each_security():
+    """Uses whichever ticker the loaded snapshot splits (ADRO on 2026-12-07).
+    The splitting rule itself is tested on fixtures in test_identity.py."""
+    splits = loaded_index().split_report()
+    if not splits:
+        pytest.skip("this snapshot has no ticker naming different securities")
+    ticker, keys = next(iter(sorted(splits.items())))
     at = run_page("Stock Lookup")
-    at.text_input[0].set_value("adro").run()
+    at.text_input[0].set_value(ticker.lower()).run()
     assert not at.exception
     assert any("different securities" in w.value for w in at.warning)
-    options = at.radio(key="lookup_variant").options
+    assert len(at.radio(key="lookup_variant").options) == len(keys)
     # the split key is escaped so Markdown does not turn "~…~" into strikethrough
-    assert len(options) == 2 and at.subheader[0].value.startswith("ADRO\\~")
+    assert at.subheader[0].value.startswith(ticker + "\\~")
 
 
-def test_benchmark_page_names_its_dataset_and_matches_the_loaded_snapshot():
+SAVED = json.loads((ROOT / "results" / "benchmark_summary.json").read_text())["real_snapshot"]
+MISMATCH = "different holdings snapshot"
+
+
+@pytest.mark.parametrize("current, warns", [
+    (dict(SAVED), False),                                          # same dataset as the saved results
+    (dict(SAVED, as_of=["2099-01-02"]), True),                     # newer download
+    (dict(SAVED, N=SAVED["N"] + 1, U=SAVED["U"] - 1), True),       # different counts
+])
+def test_benchmark_dataset_warning_follows_controlled_snapshot(monkeypatch, current, warns):
+    """The loaded snapshot's description is replaced by a controlled value, so
+    the result does not depend on when the holdings were downloaded."""
+    import etf_analyzer.benchmark as bm
+    monkeypatch.setattr(bm, "snapshot_description", lambda index: current)
     at = run_page("Algorithm Benchmark")
     assert not at.exception
     assert any("Benchmark dataset:" in c.value for c in at.caption)
-    assert not any("different holdings snapshot" in w.value for w in at.warning)
+    assert any(MISMATCH in w.value for w in at.warning) == warns
 
 
 def test_exposure_page_shows_computed_insights_and_explanations():

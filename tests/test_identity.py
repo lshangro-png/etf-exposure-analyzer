@@ -11,7 +11,7 @@ import pytest
 
 from helpers import make_etf
 from etf_analyzer.concentration import PortfolioAnalyzer
-from etf_analyzer.index import HoldingsIndex
+from etf_analyzer.index import HoldingsIndex, ticker_of
 from etf_analyzer.loader import load_directory, load_ishares_csv
 from etf_analyzer.models import canonical_name
 from etf_analyzer.overlap import overlap
@@ -104,10 +104,19 @@ def test_loader_merges_harmless_variants_inside_one_fund(tmp_path):
 
 
 @pytest.mark.skipif(not list(RAW.glob("*_holdings.csv")), reason="real data not downloaded")
-def test_real_snapshot_splits_adro_only():
+def test_real_snapshot_follows_the_identity_rule():
+    """Snapshot-independent checks of SPEC 2.6 on whatever data is loaded
+    (the 2026-12-07 files split only ADRO; a later download may differ)."""
     idx = HoldingsIndex(load_directory(RAW))
-    assert idx.split_report() == {"ADRO": [SHARE_KEY, CVR_KEY]}
-    assert set(idx.holders(CVR_KEY)) == {"ITOT"}
-    assert set(idx.holders(SHARE_KEY)) == {"IWM", "IWV"}
-    assert "SOC" in idx.inverted                          # Sable Offshore in every fund
-    assert {idx.etfs[e].holdings["SOC"].name for e in idx.holders("SOC")} == {"SABLE OFFSHORE CLASS A"}
+    splits = idx.split_report()
+    for key, holders in idx.inverted.items():
+        names = {canonical_name(idx.etfs[e].holdings[ticker_of(key)].name) for e in holders}
+        assert len(names) == 1, key                       # one key = one security everywhere
+        if "~" in key:
+            assert key.split("~", 1)[1] in names          # key names its own security
+    for ticker, keys in splits.items():
+        assert len(keys) >= 2 and all(k.startswith(ticker + "~") for k in keys)
+        assert ticker not in idx.inverted                 # the bare ticker is never merged
+        assert idx.resolve(ticker) == keys
+    unsplit = {ticker_of(k) for k in idx.inverted if "~" not in k}
+    assert not unsplit & set(splits)

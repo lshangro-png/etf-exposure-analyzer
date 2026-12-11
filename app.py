@@ -511,6 +511,10 @@ def page_benchmark(index: HoldingsIndex):
     st.caption("N = holding records, E = ETFs, k = ETFs holding the security, U_P = securities in the portfolio, "
                "Q = lookups. Average-case hash operations. The complete exposure table also computes exposures "
                "and sorts them, O(N_P + U_P log U_P), the same for every method. Details: SPEC.md §3.")
+    st.caption("**Exceptions to the update costs.** Adding or removing a fund is O(h) unless it changes which "
+               "tickers name different securities (a split appears or disappears): then other funds' security "
+               "keys change and the whole index is rebuilt, O(N). Removing a fund also filters the flat record "
+               "list kept for the full-scan baseline, O(N); that list is not part of the inverted index.")
     rf, snap = s["real_full"], s["real_snapshot"]
     st.subheader("Saved benchmark results")
     st.caption(f"Benchmark dataset: {snap['E']} ETFs, {snap['N']:,} holding records, {snap['U']:,} securities, "
