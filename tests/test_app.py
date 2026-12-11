@@ -17,13 +17,17 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app.py")
 pytestmark = pytest.mark.skipif(not list((ROOT / "data" / "raw").glob("*_holdings.csv")),
                                 reason="real data not downloaded; run scripts/fetch_holdings.py")
+TECH_PAGES = ["Algorithm Benchmark"]
 PAGES = ["Portfolio Exposure", "ETF Overlap", "Stock Lookup", "Concentration & Comparison",
          "Algorithm Benchmark", "Data & Method", "Fundamentals (experimental)"]
 
 
 def run_page(page, monkeypatch=None):
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.sidebar.radio[0].set_value(page).run()
+    if page in TECH_PAGES:
+        at.radio(key="nav_tech").set_value(page).run()
+    else:
+        at.radio(key="nav_main").set_value(page).run()
     return at
 
 
@@ -57,13 +61,21 @@ def test_split_ticker_lookup_offers_each_security():
     assert not at.exception
     assert any("different securities" in w.value for w in at.warning)
     options = at.radio(key="lookup_variant").options
-    assert len(options) == 2 and at.subheader[0].value.startswith("ADRO~")
+    # the split key is escaped so Markdown does not turn "~…~" into strikethrough
+    assert len(options) == 2 and at.subheader[0].value.startswith("ADRO\\~")
+
+
+def test_benchmark_page_names_its_dataset_and_matches_the_loaded_snapshot():
+    at = run_page("Algorithm Benchmark")
+    assert not at.exception
+    assert any("Benchmark dataset:" in c.value for c in at.caption)
+    assert not any("different holdings snapshot" in w.value for w in at.warning)
 
 
 def test_exposure_page_shows_computed_insights_and_explanations():
     at = run_page("Portfolio Exposure")
     text = " ".join(str(i.value) for i in at.info)
-    assert "effective holdings" in text and "equally weighted stocks" in text
+    assert "effective holdings" in text and "equally weighted securities" in text
     assert any("What this tool shows" in e.label for e in at.expander)
 
 
@@ -85,3 +97,14 @@ def test_fundamentals_page_is_disabled_without_contact(monkeypatch):
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
     at = run_page("Fundamentals (experimental)")
     assert any("Disabled" in i.value for i in at.info)
+
+
+def test_navigation_keeps_technical_evaluation_separate_from_analysis_pages():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert at.header[0].value == "Portfolio Exposure"
+    assert "Algorithm Benchmark" not in at.radio(key="nav_main").options
+    at.radio(key="nav_tech").set_value("Algorithm Benchmark").run()
+    assert at.header[0].value == "Algorithm Benchmark" and at.radio(key="nav_main").value is None
+    assert any(c.value == "Complexity" for c in at.subheader)
+    at.radio(key="nav_main").set_value("ETF Overlap").run()
+    assert at.header[0].value == "ETF Overlap" and at.radio(key="nav_tech").value is None

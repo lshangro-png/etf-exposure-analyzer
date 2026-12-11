@@ -40,11 +40,23 @@ Streamlit 1.68.0, pandas 3.1.2, altair 6.4.0 and pytest 9.2.0.
   require it); 3.12 for the lock file (numpy 2.5.5 requires it). Python 3.11
   itself was not tested.
 
+## Final polish (2026-12-11)
+
+After the pre-submission polish (navigation split, labels, terminology,
+benchmark dataset notice, Fundamentals period flag):
+`python -m pytest` → **189 passed**, 0 failed, 0 skipped (with data);
+`pyflakes` clean. Pages were checked in a browser at 1280 and 1024 px widths
+(labels, Lookup and Overlap tables, grouped benchmark chart, split key
+`ADRO~…` rendered without strikethrough, switching between the Analysis and
+Technical evaluation sections), and `docs/screenshots/` were recaptured.
+The clean-clone and GitHub Actions results above refer to the earlier
+commits; CI runs again on the next push.
+
 ## Development environment checks
 
 - Full benchmark (`python scripts/run_benchmark.py`, 7 repeats) regenerated
   `results/`; its numbers are the ones quoted in SPEC §3.5 and README.
-- All 7 pages render without exceptions (`tests/test_app.py`, Streamlit
+- All 7 pages (6 analysis pages + Algorithm Benchmark under Technical evaluation) render without exceptions (`tests/test_app.py`, Streamlit
   `AppTest`): default portfolio, invalid allocation message, empty ETF
   selection, present / absent / blank / split tickers, overlap matrix with
   fewer than two funds, Fundamentals disabled without `SEC_USER_AGENT`.

@@ -33,7 +33,7 @@ measures overlap and concentration.
 | For one ticker: every loaded ETF holding it and its weight there, and its contribution to the user's exposure | Stock Lookup page, `HoldingsIndex.resolve` / `holders`, `Portfolio.contributions` | |
 | Plain-English findings filled in from the computed numbers (no AI model) | every analysis page, `insights.py` | |
 | Cleaning report per fund (rows read, kept, excluded by reason, coverage, weight cross-check, warnings) | Data & Method page, `scripts/load_summary.py` | |
-| Timing of three lookup methods | Algorithm Benchmark page, `scripts/run_benchmark.py` → `results/` | |
+| Timing of three lookup methods (sidebar section *Technical evaluation*, separate from the analysis pages), with the complexity table, build cost and memory, labelled with the dataset they were measured on (E, N, U, holdings dates) and a warning if that differs from the loaded snapshot | Algorithm Benchmark page, `scripts/run_benchmark.py` → `results/`, `benchmark.dataset_differences` [test_benchmark_helpers.py] | |
 
 ### Guarantees
 - G1. Every equity holding traces to one row (or merged duplicate rows) of an
@@ -176,6 +176,13 @@ match the reported one within 0.0051 pp; observed maximum: 0.0050 pp for every
 fund.
 
 ### 2.6 Security identification
+**Terminology.** A *security* is one identified line of the holdings: a share
+class (GOOGL and GOOG are two securities of one company) or another
+instrument under the same ticker (ADRO shares vs ADRO CVR). Exposure,
+counts (U), top-N, HHI and effective holdings are all at the security level,
+not per company. The app labels counts and tables "securities"; "stock" is
+used only in plain-language explanations.
+
 The files carry no CUSIP/ISIN, so identity is **ticker + canonical name**.
 `canonical_name` upper-cases, drops dots, turns other punctuation into
 spaces, writes `CLASS` as `CL` and drops legal-form words (INC, CORP, CO,
@@ -220,11 +227,19 @@ modified after loading (the index stores read-only views of them).
   per period is kept (number as first published, with its `filed` date); YoY
   needs the adjacent prior year (330–400 days earlier) with a value > 0,
   otherwise None; net margin only for the same period with revenue > 0.
+  Revenue and net income are chosen independently (latest annual value of
+  each), so their fiscal years can differ, e.g. when a company stopped
+  reporting the revenue concept used: the page shows each value's own fiscal
+  year end and flags the row (`Fundamentals.periods_match`).
   iShares `BRK B` → SEC `BRK-B`. [test_fundamentals.py]
 - Access: SEC requires a declared contact. A generic agent got HTTP 403 from
   www.sec.gov on 2026-12-08, so live calls are disabled unless
   `SEC_USER_AGENT` is set. Responses are cached in `data/cache/sec/` (not
   committed), requests are spaced ≥ 0.17 s, 30 s timeout, 2 retries.
+- Cache freshness: a cached response is **never refreshed**, so figures can
+  be older than the latest filing; delete `data/cache/sec/` to fetch again.
+- Status: experimental and disabled by default; not validated against live
+  SEC responses (offline fixtures only).
 
 ---
 

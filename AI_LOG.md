@@ -68,6 +68,17 @@ I used ChatGPT for project planning, technical discussions, and code review, and
 
 **Reason:** These changes improve correctness, readability, and maintainability without sacrificing useful functionality. The final verification report recorded 184 passing tests, and the offline test suite passed on GitHub Actions.
 
+## Session 7 — Pre-Submission Polish
+
+**Date:** 2026-12-11  
+**Tool:** Claude Code (Claude Opus 5.5)
+
+**Task:** Make a final usability and correctness review without adding features, and separate the technical evaluation from the analysis pages after rereading the course specification.
+
+**Kept / Changed:** Retained all financial analytics, algorithms, benchmark evidence and tests. Fixed truncated labels and table columns, Markdown rendering of split security keys (`ADRO~…`), and consistent security-level terminology. Labelled the saved benchmark with its dataset and added a warning when it differs from the loaded snapshot. Moved the Algorithm Benchmark into a separate Technical evaluation sidebar section with the complexity table, preprocessing cost, memory and scalability results. Kept Fundamentals experimental; it now flags revenue and net income from different fiscal years and documents that cached SEC responses are never refreshed.
+
+**Reason:** I wanted the interface to feel like a real product while keeping the algorithm justification and evaluation evidence the course requires. The full test suite passed (189 tests).
+
 ---
 
 The core financial calculations use deterministic Python algorithms and do not rely on an LLM API.

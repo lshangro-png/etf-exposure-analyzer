@@ -114,6 +114,22 @@ def contribution_table(forward: Forward, allocations: dict[str, float], method: 
     return rows
 
 
+def snapshot_description(index) -> dict:
+    """The dataset a benchmark runs on: E, N, U and the holdings dates of a
+    ``HoldingsIndex``. Saved with the results so the app can tell whether
+    they still describe the loaded snapshot."""
+    return {"E": index.num_etfs, "N": index.num_records, "U": index.num_securities,
+            "as_of": sorted({e.as_of.isoformat() for e in index.etfs.values()})}
+
+
+def dataset_differences(saved: dict, current: dict) -> list[str]:
+    """Human-readable differences between a saved benchmark's dataset and
+    the current one (both from ``snapshot_description``); [] = same."""
+    labels = {"E": "ETFs", "N": "holding records", "U": "securities", "as_of": "holdings dates"}
+    return [f"{labels[k]}: benchmark {saved.get(k)}, loaded {current.get(k)}"
+            for k in labels if saved.get(k) != current.get(k)]
+
+
 def environment() -> dict[str, str]:
     """Where and when the benchmark ran."""
     return {

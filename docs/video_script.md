@@ -22,7 +22,7 @@ numbers off the screen instead.
 > through a portfolio to the stocks underneath.
 > My question was: does owning more ETFs really diversify you?
 > In the sidebar I hold IVV, ITOT and IVW, one third each. That sounds diversified:
-> it owns 2,409 different stocks. But look at *effective holdings*: 41.9.
+> it owns 2,409 different securities. But look at *effective holdings*: 41.9.
 > Effective holdings is one over the HHI — the number of equal-weight stocks
 > with the same concentration. The 'What this shows' box is generated from
 > these numbers, no AI involved: 659 of my 3,068 positions are repeats, and the
@@ -53,14 +53,15 @@ numbers off the screen instead.
 
 ## Part 2 — DS&A decision (≈ 1:00)
 
-**Action:** Algorithm Benchmark page.
+**Action:** In the sidebar, open **Technical evaluation** → Algorithm Benchmark.
 
 > "The core structure is an inverted index: a dictionary from stock to a
 > dictionary of ETF and weight, built once from the forward index, ETF to
 > stock to weight. The top of this page shows the idea for Apple: a full scan
 > reads all 13,171 records, probing asks each of the 18 funds, and the index
 > does one lookup and reads the 13 funds that hold it. In Big-O terms that is
-> O(N), O(E) and O(1 + k) after an O(N) build.
+> O(N), O(E) and O(1 + k) after an O(N) build — the complexity table just
+> below lists every operation.
 > Measured on my real data: 0.21 microseconds per lookup with the index, 1.5
 > with probing, 400 with the scan. For one search a user would not notice — I
 > say that in the SPEC. So I also measured a controlled workload: the core of

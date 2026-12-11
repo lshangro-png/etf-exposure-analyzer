@@ -95,6 +95,15 @@ class Fundamentals:
             return self.net_income.value / self.revenue.value
         return None
 
+    @property
+    def periods_match(self) -> bool | None:
+        """True if revenue and net income are for the same fiscal period end,
+        False if they differ (e.g. the revenue concept stopped being reported),
+        None if either is missing."""
+        if self.revenue is None or self.net_income is None:
+            return None
+        return self.revenue.end == self.net_income.end
+
     def filing_url(self) -> str | None:
         """EDGAR folder of the filing that first reported the latest revenue (or net income)."""
         fact = self.revenue or self.net_income

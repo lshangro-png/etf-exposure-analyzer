@@ -24,15 +24,21 @@ build log: [`AI_LOG.md`](AI_LOG.md) · offline tests run on every push (GitHub A
 
 ## Features
 
+The sidebar has two sections. **Analysis** holds the pages an investor uses;
+**Technical evaluation** (collapsed unless open) holds the course evidence
+for the data-structure choice.
+
 | Page | What you can do |
 |---|---|
-| Portfolio Exposure | Plain-English introduction; pick ETFs and weights; see look-through exposure per stock, which ETF each top stock comes from, sectors, HHI, effective holdings, coverage; computed findings; download the table |
+| **Analysis** | |
+| Portfolio Exposure | Plain-English introduction; pick ETFs and weights; see look-through exposure per security, which ETF each top security comes from, sectors, HHI, effective holdings, coverage; computed findings; download the table |
 | ETF Overlap | Pair detail (common / unique stocks, Jaccard vs weighted overlap, a computed one-line finding); heatmaps for any set of funds |
-| Stock Lookup | Type a ticker: every ETF holding it, its weight there, and how much each ETF adds to your exposure (inverted index); tickers that name two securities offer each one |
+| Stock Lookup | Type a ticker: every ETF holding it, its weight there, and how much each ETF adds to your exposure; tickers that name two securities offer each one |
 | Concentration & Comparison | Compare two portfolios: top-1/5/10/20, HHI, effective holdings, sector mix, biggest exposure changes |
-| Algorithm Benchmark | How scan, probing and the inverted index find a stock; measured timings on real and (labelled) synthetic data, including a controlled exposure-table workload |
-| Data & Method | Sources, as-of dates, cleaning report and definitions |
-| Fundamentals (experimental) | SEC EDGAR revenue / net income for top holdings; off unless you set `SEC_USER_AGENT` |
+| Data & Method | Sources, as-of dates, cleaning report, identifier checks, definitions and limitations |
+| Fundamentals (experimental) | SEC EDGAR revenue / net income for top holdings; off unless you set `SEC_USER_AGENT`; not validated against live SEC data; cached responses are never refreshed |
+| **Technical evaluation** | |
+| Algorithm Benchmark | How scan, probing and the inverted index find a security; Big-O table; build cost and memory; measured timings including a controlled exposure-table workload; scalability on real and (labelled) synthetic data; the dataset the results were measured on, with a warning if it differs from the loaded one |
 
 ## Quick start
 
@@ -56,6 +62,7 @@ Optional:
 
 ```bash
 python scripts/run_benchmark.py      # ~40 s; rewrites results/benchmark_*.{csv,json}
+                                     # (the app warns if these were measured on a different snapshot)
 python scripts/run_benchmark.py --quick
 python -m pytest tests/test_falsification.py -v   # the SPEC falsification line alone
 ```

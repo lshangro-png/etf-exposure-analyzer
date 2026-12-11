@@ -19,6 +19,7 @@ results per input, and renders tables, charts and explanations.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -29,6 +30,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from etf_analyzer.benchmark import dataset_differences, snapshot_description  # noqa: E402
 from etf_analyzer.concentration import PortfolioAnalyzer, compare  # noqa: E402
 from etf_analyzer.index import HoldingsIndex, normalize_ticker  # noqa: E402
 from etf_analyzer.insights import comparison_insight, overlap_insight, portfolio_insights  # noqa: E402
@@ -39,8 +41,12 @@ from etf_analyzer.portfolio import SUM_TOLERANCE_PCT, Portfolio, PortfolioError 
 st.set_page_config(page_title="ETF Exposure Analyzer", page_icon="📊", layout="wide")
 
 BLUE, GREY, RED = "#1f4e79", "#9aa5b1", "#c0392b"
-PAGES = ["Portfolio Exposure", "ETF Overlap", "Stock Lookup",
-         "Concentration & Comparison", "Algorithm Benchmark", "Data & Method", "Fundamentals (experimental)"]
+# Analysis pages are what an investor uses; the technical evaluation (course
+# evidence for the data-structure choice) sits in its own sidebar section.
+ANALYSIS_PAGES = ["Portfolio Exposure", "ETF Overlap", "Stock Lookup", "Concentration & Comparison",
+                  "Data & Method", "Fundamentals (experimental)"]
+TECH_PAGES = ["Algorithm Benchmark"]
+PAGES = ANALYSIS_PAGES + TECH_PAGES
 
 # Short definitions reused as tooltips, so every page explains a term the same way.
 HELP = {
@@ -57,11 +63,21 @@ HELP = {
     "sector": "Share of the portfolio in each sector; 'Unknown' is kept when the fund gives no sector.",
     "coverage": "Share of the portfolio in the stocks analysed. The rest (the residual) is fund assets not "
                 "included in the equity analysis: cash, futures, swaps and rows excluded by the cleaning rules.",
-    "top10": "Sum of the 10 largest stock exposures, as a share of the whole portfolio.",
+    "top10": "Sum of the 10 largest security exposures, as a share of the whole portfolio.",
+    "security": "Distinct securities held through your ETFs. A security is one listed line (ticker + name): "
+                "share classes such as GOOGL and GOOG count separately, and a ticker that the funds use for "
+                "different instruments is split (e.g. ADRO shares vs ADRO CVR).",
 }
 NOT_RISK = ("These numbers describe **how your money is spread across stocks**. They are not statistical "
             "risk: they ignore volatility and how stocks move together (no covariance, VaR or expected "
             "shortfall), and two funds that overlap little can still move together.")
+
+
+def md(text: str) -> str:
+    """Escape characters that Streamlit Markdown would interpret inside
+    security keys and names: '~' (strikethrough, as in split keys such as
+    ADRO~CHINOOK THERAPEUTICS) and '$' (LaTeX)."""
+    return str(text).replace("~", r"\~").replace("$", r"\$")
 
 
 # ---------------------------------------------------------------- data ------
@@ -100,7 +116,7 @@ def bar_chart(df: pd.DataFrame, x: str, y: str, title: str, fmt: str = ".1%", co
     chart = (alt.Chart(df).mark_bar(color=color)
              .encode(x=alt.X(f"{x}:Q", title=None, axis=alt.Axis(format=fmt)),
                      y=alt.Y(f"{y}:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=220)),
-                     tooltip=[y, *(tooltip_extra or []), alt.Tooltip(f"{x}:Q", format=".3%")])
+                     tooltip=[y, *(tooltip_extra or []), alt.Tooltip(f"{x}:Q", format=".4%")])
              .properties(title=title, height=height or max(140, 24 * len(df))))
     st.altair_chart(chart, width="stretch")
 
@@ -117,24 +133,28 @@ def heatmap(df: pd.DataFrame, value: str, title: str, order: list[str]):
     st.altair_chart((rect + text).properties(title=title, height=32 * len(order) + 40), width="stretch")
 
 
-def log_bars(df: pd.DataFrame, value: str, label: str, title: str, axis_title: str, base: float,
+def log_bars(df: pd.DataFrame, value: str, group: str, title: str, axis_title: str, base: float,
              fmt: str, colors: dict[str, str], color_field: str):
-    """Horizontal bars on a log axis, starting at ``base`` (log scales have no
-    zero), with the value printed at the end of each bar."""
-    enc = dict(y=alt.Y(f"{label}:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)))
+    """Grouped horizontal bars on a log axis: one row per ``group``, one bar
+    per ``color_field`` value inside it (shown in the legend), starting at
+    ``base`` (log scales have no zero), value printed at the end of each bar."""
+    enc = dict(y=alt.Y(f"{group}:N", sort=None, title=None, axis=alt.Axis(labelLimit=0)),
+               yOffset=alt.YOffset(f"{color_field}:N", sort=list(colors)))
     bars = alt.Chart(df).mark_bar().encode(
         x=alt.X(f"{value}:Q", scale=alt.Scale(type="log"), title=axis_title), x2=alt.datum(base),
-        color=alt.Color(f"{color_field}:N", scale=alt.Scale(domain=list(colors), range=list(colors.values())), legend=None),
-        tooltip=[label, alt.Tooltip(f"{value}:Q", format=fmt)], **enc)
+        color=alt.Color(f"{color_field}:N", sort=list(colors), title=None,
+                        scale=alt.Scale(domain=list(colors), range=list(colors.values())),
+                        legend=alt.Legend(orient="top")),
+        tooltip=[group, color_field, alt.Tooltip(f"{value}:Q", format=fmt)], **enc)
     text = alt.Chart(df).mark_text(align="left", dx=4).encode(
         x=alt.X(f"{value}:Q"), text=alt.Text(f"{value}:Q", format=fmt), **enc)
-    st.altair_chart((bars + text).properties(title=title, height=34 * len(df) + 30), width="stretch")
+    st.altair_chart((bars + text).properties(title=title, height=30 * len(df) + 60), width="stretch")
 
 
 def insights(lines: list[str]):
     """Deterministic findings computed from the results (no AI model)."""
     if lines:
-        st.info("**What this shows**\n\n" + "\n".join(f"- {line}" for line in lines))
+        st.info("**What this shows**\n\n" + "\n".join(f"- {md(line)}" for line in lines))
 
 
 def allocation_editor(index: HoldingsIndex, key: str, default: dict[str, float]) -> Portfolio | None:
@@ -182,43 +202,45 @@ def page_exposure(sig: tuple, portfolio: Portfolio):
             "Set your ETFs and percentages in the sidebar; everything below updates.")
     analyzer, r, table = analyze(sig, tuple(portfolio.allocations.items()))
     c = st.columns(4)
-    c[0].metric("Underlying stocks", f"{r.distinct_securities:,}", help="Different securities held through your ETFs.")
-    c[1].metric(f"Largest stock: {r.largest_security[0]}", pct(r.largest_security[1]), help=HELP["exposure"])
-    c[2].metric("Top 10 stocks", pct(r.top[10]), help=HELP["top10"])
+    c[0].metric("Securities", f"{r.distinct_securities:,}", help=HELP["security"])
+    c[1].metric("Largest security", pct(r.largest_security[1]), help=HELP["exposure"])
+    c[1].caption(md(r.largest_security[0] or "—"))
+    c[2].metric("Top 10 securities", pct(r.top[10]), help=HELP["top10"])
     c[3].metric("Effective holdings", f"{r.effective_n:.1f}", help=HELP["effective"])
     c = st.columns(4)
     c[0].metric("HHI", f"{r.hhi:.4f}", help=HELP["hhi"])
-    c[1].metric(f"Largest sector: {r.largest_sector[0]}", pct(r.largest_sector[1]), help=HELP["sector"])
-    c[2].metric("Sector effective number", f"{r.sector_effective_n:.2f}",
+    c[1].metric("Largest sector", pct(r.largest_sector[1]), help=HELP["sector"])
+    c[1].caption(md(r.largest_sector[0] or "—"))
+    c[2].metric("Effective sectors", f"{r.sector_effective_n:.2f}",
                 help="1 ÷ sector HHI: how many equally sized sectors would be just as concentrated.")
-    c[3].metric("Stocks analysed (coverage)", pct(r.equity_coverage), help=HELP["coverage"])
+    c[3].metric("Equity coverage", pct(r.equity_coverage), help=HELP["coverage"])
     largest_via = analyzer.holders_count(r.largest_security[0]) if r.largest_security[0] else 0
     insights(portfolio_insights(r, largest_via))
 
     left, right = st.columns([3, 2])
     with left:
-        top = pd.DataFrame([{"Stock": row["ticker"], "Name": row["name"], "Exposure": row["exposure"]}
+        top = pd.DataFrame([{"Security": row["ticker"], "Name": row["name"], "Exposure": row["exposure"]}
                             for row in table[:15]])
-        bar_chart(top, "Exposure", "Stock", "Top 15 stocks (share of portfolio)", tooltip_extra=["Name"])
+        bar_chart(top, "Exposure", "Security", "Top 15 securities (share of portfolio)", tooltip_extra=["Name"])
     with right:
         sectors = pd.DataFrame(sorted(analyzer.sectors().items(), key=lambda kv: -kv[1]), columns=["Sector", "Exposure"])
         sectors.loc[len(sectors)] = ["Not in equity analysis", r.residual]
         bar_chart(sectors, "Exposure", "Sector", "Sector exposure")
 
-    st.subheader("Where each top stock comes from")
-    st.caption("Each bar is one stock's exposure, split by the ETF it reaches you through. "
-               "Several colours on one bar = the same stock bought again through another fund.")
-    contrib = pd.DataFrame([{"Stock": row["ticker"], "ETF": e, "Contribution": v}
+    st.subheader("Where each top security comes from")
+    st.caption("Each bar is one security's exposure, split by the ETF it reaches you through. "
+               "Several colours on one bar = the same security bought again through another fund.")
+    contrib = pd.DataFrame([{"Security": row["ticker"], "ETF": e, "Contribution": v}
                             for row in table[:15] for e, v in row["contributions"].items()])
     order = [row["ticker"] for row in table[:15]]
     st.altair_chart(alt.Chart(contrib).mark_bar().encode(
         x=alt.X("Contribution:Q", stack="zero", axis=alt.Axis(format=".1%"), title="share of portfolio"),
-        y=alt.Y("Stock:N", sort=order, title=None), color=alt.Color("ETF:N", scale=alt.Scale(scheme="tableau10")),
-        tooltip=["Stock", "ETF", alt.Tooltip("Contribution:Q", format=".3%")]).properties(height=380),
+        y=alt.Y("Security:N", sort=order, title=None), color=alt.Color("ETF:N", scale=alt.Scale(scheme="tableau10")),
+        tooltip=["Security", "ETF", alt.Tooltip("Contribution:Q", format=".3%")]).properties(height=380),
         width="stretch")
 
-    st.subheader("All underlying stocks")
-    df = pd.DataFrame([{"Ticker": row["ticker"], "Name": row["name"], "Sector": row["sector"],
+    st.subheader("All underlying securities")
+    df = pd.DataFrame([{"Security": row["ticker"], "Name": row["name"], "Sector": row["sector"],
                         "Exposure %": 100 * row["exposure"], "# of your ETFs": row["n_etfs"],
                         "Via": ", ".join(f"{e} {100 * v:.3f}%" for e, v in sorted(row["contributions"].items(), key=lambda kv: -kv[1]))}
                        for row in table])
@@ -253,24 +275,28 @@ def page_overlap(sig: tuple, index: HoldingsIndex):
     b = c2.selectbox("ETF B", funds, index=funds.index("ITOT") if "ITOT" in funds else min(1, len(funds) - 1))
     r = overlap(index, a, b)
     c = st.columns(5)
-    c[0].metric("Stocks in common", f"{r.common:,}")
+    c[0].metric("In common", f"{r.common:,}", help="Securities held by both funds.")
     c[1].metric(f"Only in {a}", f"{r.only_a:,}")
     c[2].metric(f"Only in {b}", f"{r.only_b:,}")
-    c[3].metric("Jaccard (names)", f"{r.jaccard:.3f}", help=HELP["jaccard"])
-    c[4].metric("Weighted overlap (money)", f"{r.weighted_overlap:.3f}", help=HELP["weighted"])
+    c[3].metric("Jaccard", f"{r.jaccard:.3f}", help=HELP["jaccard"])
+    c[4].metric("Weighted", f"{r.weighted_overlap:.3f}", help=HELP["weighted"])
     insights([overlap_insight(r)])
-    tabs = st.tabs(["Common stocks (largest shared weight first)", f"Only in {a}", f"Only in {b}"])
+    tabs = st.tabs(["Common securities (largest shared weight first)", f"Only in {a}", f"Only in {b}"])
     with tabs[0]:
         rows = common_holdings(index, a, b)
-        st.dataframe(pd.DataFrame([{"Ticker": t, "Name": index.security_info(t)[0], f"Weight in {a} %": 100 * x,
-                                    f"Weight in {b} %": 100 * y, "Shared (smaller) %": 100 * m_}
+        ca, cb = (f"{a} %", f"{b} %") if a != b else ("A %", "B %")  # column names must differ
+        st.dataframe(pd.DataFrame([{"Security": t, "Name": index.security_info(t)[0], ca: 100 * x,
+                                    cb: 100 * y, "Shared %": 100 * m_}
                                    for t, x, y, m_ in rows]),
-                     hide_index=True, width="stretch", height=320)
+                     hide_index=True, width="stretch", height=320, column_config={
+                         ca: st.column_config.NumberColumn(format="%.4f", help=f"Weight in {a} (stocks scaled to 100%)."),
+                         cb: st.column_config.NumberColumn(format="%.4f", help=f"Weight in {b} (stocks scaled to 100%)."),
+                         "Shared %": st.column_config.NumberColumn(format="%.4f", help="The smaller of the two weights.")})
         st.caption("Weights here are each fund's stock holdings scaled to 100%. The 'Shared' column adds up "
                    "to the weighted overlap.")
     for tab, (x, y) in zip(tabs[1:], [(a, b), (b, a)]):
         with tab:
-            st.dataframe(pd.DataFrame([{"Ticker": t, "Name": index.security_info(t)[0], f"Weight in {x} %": 100 * q}
+            st.dataframe(pd.DataFrame([{"Security": t, "Name": index.security_info(t)[0], f"Weight in {x} %": 100 * q}
                                        for t, q in unique_holdings(index, x, y)]),
                          hide_index=True, width="stretch", height=320)
 
@@ -299,8 +325,7 @@ def page_overlap(sig: tuple, index: HoldingsIndex):
 
 def page_lookup(index: HoldingsIndex, portfolio: Portfolio | None):
     st.header("Stock Lookup")
-    st.caption("Which of the loaded ETFs hold a stock, and how much of your portfolio is in it? Answered by "
-               "the inverted index (stock → {ETF → weight}): one dictionary lookup.")
+    st.caption("Which of the loaded ETFs hold a security, and how much of your portfolio ends up in it?")
     raw = st.text_input("Ticker (e.g. AAPL, NVDA, BRK B)", value="AAPL")
     query = normalize_ticker(raw)
     if not query:
@@ -322,12 +347,15 @@ def page_lookup(index: HoldingsIndex, portfolio: Portfolio | None):
         key = keys[0]
     holders = index.holders(key)
     name, sector = index.security_info(key)
-    st.subheader(f"{key} · {name}")
+    st.subheader(md(f"{key} · {name}"))
     st.caption(f"Sector: {sector} · held by {len(holders)} of {index.num_etfs} loaded ETFs")
     df = pd.DataFrame([{"ETF": e, "Weight in ETF": w} for e, w in sorted(holders.items(), key=lambda kv: -kv[1])])
     left, right = st.columns([3, 2])
     with left:
-        bar_chart(df, "Weight in ETF", "ETF", f"Weight of {key} in each ETF (share of the fund's total assets)", fmt=".2%")
+        top_w = float(df["Weight in ETF"].max())
+        decimals = 2 if top_w >= 0.01 else min(6, 1 - math.floor(math.log10(top_w * 100))) if top_w > 0 else 2
+        bar_chart(df, "Weight in ETF", "ETF", "Weight in each ETF", fmt=f".{decimals}%")
+        st.caption("Weight = share of the ETF's total assets (cash included).")
     with right:
         if portfolio is None:
             st.info("Set a valid portfolio in the sidebar to see your exposure.")
@@ -336,14 +364,22 @@ def page_lookup(index: HoldingsIndex, portfolio: Portfolio | None):
             total = sum(contrib.values())
             st.metric("Your portfolio exposure", pct(total, 3), help=HELP["exposure"])
             if contrib:
-                cdf = pd.DataFrame([{"ETF": e, "Allocation": portfolio.allocations[e], "Weight in ETF": holders[e],
-                                     "Contribution": v} for e, v in sorted(contrib.items(), key=lambda kv: -kv[1])])
-                st.dataframe(cdf.style.format({"Allocation": "{:.2%}", "Weight in ETF": "{:.3%}", "Contribution": "{:.3%}"}),
-                             hide_index=True, width="stretch")
-                st.caption(f"Contribution = allocation × weight in ETF. {len(contrib)} of your "
-                           f"{len(portfolio.allocations)} ETFs hold {key}; their contributions add up to your exposure.")
+                st.caption(f"{len(contrib)} of your {len(portfolio.allocations)} ETFs hold this security; "
+                           "the table below shows each one's contribution.")
             else:
                 st.caption("None of your portfolio's ETFs hold this security.")
+    if portfolio is not None and contrib:
+        st.markdown("**Your exposure, by ETF**")
+        cdf = pd.DataFrame([{"ETF": e, "Allocation %": 100 * portfolio.allocations[e],
+                             "Weight in ETF %": 100 * holders[e], "Contribution %": 100 * v}
+                            for e, v in sorted(contrib.items(), key=lambda kv: -kv[1])])
+        st.dataframe(cdf, hide_index=True, width="stretch", column_config={
+            "Allocation %": st.column_config.NumberColumn(format="%.2f", help="Your allocation to the ETF."),
+            "Weight in ETF %": st.column_config.NumberColumn(format="%.4f",
+                                                            help="Share of the ETF's total assets in this security."),
+            "Contribution %": st.column_config.NumberColumn(format="%.4f", help="Allocation × weight in ETF.")})
+        st.caption(md(f"Contribution = allocation × weight in ETF; the contributions add up to your exposure "
+                      f"to {key} ({pct(total, 3)})."))
     with st.expander("All ETFs and weights (table)"):
         st.dataframe(df.style.format({"Weight in ETF": "{:.4%}"}), hide_index=True, width="stretch")
 
@@ -367,7 +403,7 @@ def page_concentration(sig: tuple, index: HoldingsIndex, portfolio: Portfolio | 
     st.markdown("**Key figures**")
     st.caption("Bars show A (grey) and B (blue). Lower top-N and higher effective holdings = more evenly spread.")
     figs = pd.DataFrame([{"Metric": m, "Portfolio": p, "Value": v}
-                         for m, va, vb in (("Largest stock", ra.top[1], rb.top[1]), ("Top 5", ra.top[5], rb.top[5]),
+                         for m, va, vb in (("Largest security", ra.top[1], rb.top[1]), ("Top 5", ra.top[5], rb.top[5]),
                                            ("Top 10", ra.top[10], rb.top[10]), ("Top 20", ra.top[20], rb.top[20]),
                                            ("Largest sector", ra.largest_sector[1], rb.largest_sector[1]))
                          for p, v in (("A", va), ("B", vb))])
@@ -380,26 +416,26 @@ def page_concentration(sig: tuple, index: HoldingsIndex, portfolio: Portfolio | 
             tooltip=["Metric", "Portfolio", alt.Tooltip("Value:Q", format=".2%")]).properties(height=260),
             width="stretch")
     with c2:
-        rows = [("Underlying stocks", ra.distinct_securities, rb.distinct_securities, "{:,.0f}", ""),
+        rows = [("Securities", ra.distinct_securities, rb.distinct_securities, "{:,.0f}", ""),
                 ("ETF positions", ra.position_records, rb.position_records, "{:,.0f}",
-                 "Stocks counted once per fund that holds them."),
+                 "Securities counted once per fund that holds them."),
                 ("Effective holdings", ra.effective_n, rb.effective_n, "{:.1f}", HELP["effective"]),
                 ("HHI", ra.hhi, rb.hhi, "{:.4f}", HELP["hhi"]),
-                ("Sector effective number", ra.sector_effective_n, rb.sector_effective_n, "{:.2f}", HELP["sector"]),
+                ("Effective sectors", ra.sector_effective_n, rb.sector_effective_n, "{:.2f}", HELP["sector"]),
                 ("Coverage", ra.equity_coverage, rb.equity_coverage, "{:.2%}", HELP["coverage"])]
         st.dataframe(pd.DataFrame([{"Metric": m, "A": f.format(x), "B": f.format(y)} for m, x, y, f, _ in rows]),
                      hide_index=True, width="stretch")
     st.caption(f"A = {portfolio_label(portfolio)} · B = {portfolio_label(p_b)} · "
-               f"stocks held by both: {cmp_.common_securities:,}")
+               f"securities held by both: {cmp_.common_securities:,}")
 
     c1, c2 = st.columns(2)
     with c1:
-        ch = pd.DataFrame([{"Stock": t, "Change": d} for t, _xa, _xb, d in cmp_.changes])
+        ch = pd.DataFrame([{"Security": t, "Change": d} for t, _xa, _xb, d in cmp_.changes])
         st.altair_chart(alt.Chart(ch).mark_bar().encode(
             x=alt.X("Change:Q", axis=alt.Axis(format=".1%"), title="B minus A (share of portfolio)"),
-            y=alt.Y("Stock:N", sort="-x", title=None),
+            y=alt.Y("Security:N", sort="-x", title=None),
             color=alt.condition("datum.Change > 0", alt.value(BLUE), alt.value(RED)),
-            tooltip=["Stock", alt.Tooltip("Change:Q", format=".3%")]).properties(
+            tooltip=["Security", alt.Tooltip("Change:Q", format=".3%")]).properties(
                 title="Largest exposure changes (blue = more in B)", height=400),
             width="stretch")
     with c2:
@@ -414,7 +450,7 @@ def page_concentration(sig: tuple, index: HoldingsIndex, portfolio: Portfolio | 
     t1, t2 = st.columns(2)
     for col, an, label in ((t1, a, "A"), (t2, b, "B")):
         col.markdown(f"**Top 10 — Portfolio {label}**")
-        col.dataframe(pd.DataFrame([{"Ticker": t, "Exposure": f"{100 * x:.2f}%"} for t, x in an.ranked()[:10]]),
+        col.dataframe(pd.DataFrame([{"Security": t, "Exposure": f"{100 * x:.2f}%"} for t, x in an.ranked()[:10]]),
                       hide_index=True, width="stretch")
     with st.expander("What concentration does and does not measure"):
         st.markdown(r"""
@@ -428,17 +464,19 @@ def page_concentration(sig: tuple, index: HoldingsIndex, portfolio: Portfolio | 
 
 def lookup_explainer(index: HoldingsIndex, s: dict):
     """Educational view: what each method examines to answer one lookup."""
-    st.subheader("How the three methods find a stock")
+    st.subheader("How the three methods find a security")
+    st.caption("Two baselines and the chosen structure (inverted index). Counts are from the currently loaded "
+               "holdings.")
     example = "AAPL" if "AAPL" in index.inverted else next(iter(index.inverted))
     k, E, N = len(index.inverted[example]), index.num_etfs, index.num_records
     c = st.columns(3)
-    c[0].metric("Full scan (baseline)", f"{N:,} items", help="Records read for one lookup.")
+    c[0].metric("Full scan", f"{N:,} items", help="Records read for one lookup.")
     c[0].caption(f"Read every (ETF, stock, weight) record and keep the ones for {example}. "
                  "Cost grows with the total number of holdings.")
-    c[1].metric("Dictionary probing (baseline)", f"{E} items", help="Dictionary lookups for one lookup.")
+    c[1].metric("Dictionary probing", f"{E} items", help="Dictionary lookups for one lookup.")
     c[1].caption(f"Ask each ETF's own stock→weight dictionary \"do you hold {example}?\" "
                  "Cost grows with the number of ETFs.")
-    c[2].metric("Inverted index (chosen)", f"1 + {k} items", help="One lookup, then the ETFs that hold the stock.")
+    c[2].metric("Inverted index", f"1 + {k} items", help="One lookup, then the ETFs that hold the security.")
     c[2].caption(f"Built once in advance: stock → {{ETF → weight}}. One lookup, then read the {k} ETFs "
                  f"that hold {example}. Cost grows only with the answer.")
     st.caption("The trade-off: the index costs memory and a one-off build "
@@ -446,8 +484,21 @@ def lookup_explainer(index: HoldingsIndex, s: dict):
                "added or removed. It pays off when there are many lookups.")
 
 
+COMPLEXITY = pd.DataFrame([
+    ("Preprocessing (build)", "O(N) time, O(N) extra space", "none", "O(N) record list"),
+    ("One lookup", "O(1 + k)", "O(E)", "O(N)"),
+    ("Q lookups, build included", "O(N + Q·(1 + k))", "O(Q·E)", "O(N + Q·N)"),
+    ("Lookup part of the exposure table", "O(Σ k) ≤ O(N)", "O(U_P·E)", "O(U_P·N)"),
+    ("Add a fund with h holdings", "O(h)", "O(h)", "O(h)"),
+    ("Remove a fund", "O(h)", "O(h)", "O(N)"),
+], columns=["Operation", "Inverted index (chosen)", "Dictionary probing", "Full scan"])
+
+
 def page_benchmark(index: HoldingsIndex):
     st.header("Algorithm Benchmark")
+    st.caption("Technical evaluation: why the analysis pages use an inverted index to find which ETFs hold a "
+               "security, with complexity, preprocessing cost, memory, measured timings and scalability. "
+               "Not needed to use the analysis pages.")
     csv_path, js_path = ROOT / "results" / "benchmark_results.csv", ROOT / "results" / "benchmark_summary.json"
     if not csv_path.exists():
         st.warning("No results yet. Run `python scripts/run_benchmark.py`.")
@@ -455,51 +506,76 @@ def page_benchmark(index: HoldingsIndex):
     df = pd.read_csv(csv_path)
     s = json.loads(js_path.read_text())
     lookup_explainer(index, s)
+    st.subheader("Complexity")
+    st.table(COMPLEXITY.set_index("Operation"))
+    st.caption("N = holding records, E = ETFs, k = ETFs holding the security, U_P = securities in the portfolio, "
+               "Q = lookups. Average-case hash operations. The complete exposure table also computes exposures "
+               "and sorts them, O(N_P + U_P log U_P), the same for every method. Details: SPEC.md §3.")
     rf, snap = s["real_full"], s["real_snapshot"]
-    st.subheader(f"Measured on the real data — {snap['E']} ETFs, {snap['N']:,} records, {snap['U']:,} securities")
+    st.subheader("Saved benchmark results")
+    st.caption(f"Benchmark dataset: {snap['E']} ETFs, {snap['N']:,} holding records, {snap['U']:,} securities, "
+               f"holdings as of {', '.join(snap.get('as_of', ['?']))}; run {s['environment']['run_utc']}. "
+               "The section above uses the currently loaded holdings.")
+    diff = dataset_differences(snap, snapshot_description(index))
+    if diff:
+        st.warning("The saved benchmark ran on a different holdings snapshot from the one loaded now ("
+                   + "; ".join(diff) + "). Its timings describe that dataset; rerun "
+                   "`python scripts/run_benchmark.py` to measure the current one.")
     c = st.columns(4)
-    c[0].metric("Inverted / lookup", f"{rf['per_query_seconds']['inverted'] * 1e6:.2f} µs")
+    c[0].metric("Index / lookup", f"{rf['per_query_seconds']['inverted'] * 1e6:.2f} µs")
     c[1].metric("Probing / lookup", f"{rf['per_query_seconds']['probe'] * 1e6:.2f} µs")
     c[2].metric("Scan / lookup", f"{rf['per_query_seconds']['scan'] * 1e6:.1f} µs")
     be = rf["break_even_queries_vs_probe"]
-    c[3].metric("Lookups before the index pays off vs probing", f"{be:,.0f}" if be else "never",
-                help="Build time ÷ time saved per lookup.")
+    c[3].metric("Break-even", f"{be:,.0f}" if be else "never",
+                help="Lookups needed before the index pays for its build compared with probing: "
+                     "build time ÷ time saved per lookup.")
     table = s.get("exposure_table_real", {})
     if table:
         st.markdown("**A controlled workload: the core of the exposure table** — exposures, sort, and one lookup "
                     "per stock in the portfolio, timed with each method on the real data.")
         names = {"inverted": "inverted index", "probe": "dictionary probing", "scan": "full scan"}
-        tdf = pd.DataFrame([{"Run": f"{label} ({r['securities']:,} stocks) · {names[m]}", "Method": m, "ms": sec * 1e3}
+        tdf = pd.DataFrame([{"Portfolio": f"{label} ({r['securities']:,} securities)", "Method": names[m],
+                             "ms": sec * 1e3}
                             for label, r in table.items() for m, sec in r["seconds"].items()])
-        log_bars(tdf, "ms", "Run", "Controlled exposure-table workload", "milliseconds (log scale)", 0.1, ",.1f",
-                 {"inverted": BLUE, "probe": GREY, "scan": RED}, "Method")
+        log_bars(tdf, "ms", "Portfolio", "Controlled exposure-table workload", "milliseconds (log scale)", 0.1,
+                 ",.1f", {names["inverted"]: BLUE, names["probe"]: GREY, names["scan"]: RED}, "Method")
         prod = ", ".join(f"{label}: {r['app_exposure_table_seconds'] * 1e3:.1f} ms" for label, r in table.items()
                          if "app_exposure_table_seconds" in r)
         st.caption("Not included: names and sectors, input validation and page rendering. The complete production "
                    f"function (`PortfolioAnalyzer.exposure_table()`, index only) took {prod}. The app caches results "
                    "per portfolio; page rendering time in the browser is not benchmarked.")
-    with st.expander("Per-lookup timings as ETFs are added, and the synthetic scale test"):
+    mem, up = s["memory_real_full"], s["update_real"]
+    st.markdown("**Preprocessing and memory**")
+    c = st.columns(4)
+    c[0].metric("Index build", f"{rf['build_seconds'] * 1e3:.2f} ms", help="One-off cost to build the inverted index.")
+    c[1].metric("Index memory", f"{mem['inverted_index_bytes'] / 1e6:.2f} MB", help="Retained memory (tracemalloc).")
+    c[2].metric(f"Add {up['fund_added']}", f"{up['add_etf_seconds_median'] * 1e3:.2f} ms",
+                help=f"Incremental update with add_etf ({up['holdings_added']:,} holdings).")
+    c[3].metric("Full rebuild", f"{up['full_rebuild_seconds_median'] * 1e3:.2f} ms",
+                help="Rebuilding the whole HoldingsIndex instead.")
+    st.caption(f"Forward index {mem['forward_index_bytes'] / 1e6:.2f} MB (needed by every method).")
+    st.markdown("**Scalability**")
+    left, right = st.columns(2)
+    with left:
         q = df[(df.data == "real") & (df.experiment == "query_vs_E")].copy()
         q["µs per query"] = q.seconds * 1e6
         wl = st.radio("Workload", ["mixed", "popular", "rare", "missing"], horizontal=True)
         st.altair_chart(alt.Chart(q[q.workload == wl]).mark_line(point=True).encode(
-            x=alt.X("N:Q", title="N = holding records (ETFs added one at a time)"),
+            x=alt.X("N:Q", title="N = holding records (real ETFs added one at a time)"),
             y=alt.Y("µs per query:Q", scale=alt.Scale(type="log"), title="µs per lookup (log scale)"),
-            color="method:N", tooltip=["E", "N", "method", alt.Tooltip("µs per query:Q", format=".3f")]
-        ).properties(height=300), width="stretch")
+            color=alt.Color("method:N", legend=alt.Legend(orient="top", title=None)),
+            tooltip=["E", "N", "method", alt.Tooltip("µs per query:Q", format=".3f")]
+        ).properties(title="Real data", height=300), width="stretch")
+    with right:
         syn = df[(df.data == "synthetic") & (df.experiment == "query_vs_N")].copy()
         syn["µs per query"] = syn.seconds * 1e6
-        st.markdown("**Synthetic scale test** (generated funds, *not real data*)")
+        st.caption("Generated funds — **not real data** — to see how the methods scale to 10⁶ records.")
         st.altair_chart(alt.Chart(syn).mark_line(point=True).encode(
             x=alt.X("N:Q", scale=alt.Scale(type="log"), title="N (log)"),
-            y=alt.Y("µs per query:Q", scale=alt.Scale(type="log"), title="µs per lookup (log)"), color="method:N",
-            tooltip=["N", "E", "method", alt.Tooltip("µs per query:Q", format=".3f")]).properties(height=280),
-            width="stretch")
-        mem, up = s["memory_real_full"], s["update_real"]
-        st.caption(f"Memory: inverted index {mem['inverted_index_bytes'] / 1e6:.2f} MB, forward index "
-                   f"{mem['forward_index_bytes'] / 1e6:.2f} MB (tracemalloc). Adding {up['fund_added']} "
-                   f"({up['holdings_added']:,} holdings) with add_etf: {up['add_etf_seconds_median'] * 1e3:.2f} ms vs "
-                   f"rebuilding the whole HoldingsIndex: {up['full_rebuild_seconds_median'] * 1e3:.2f} ms.")
+            y=alt.Y("µs per query:Q", scale=alt.Scale(type="log"), title="µs per lookup (log)"),
+            color=alt.Color("method:N", legend=alt.Legend(orient="top", title=None)),
+            tooltip=["N", "E", "method", alt.Tooltip("µs per query:Q", format=".3f")]
+        ).properties(title="Synthetic scale test", height=300), width="stretch")
     st.markdown("**Reading the results honestly.** One interactive lookup takes well under a millisecond with "
                 "probing or the index, so a single search feels the same. The index helps when a task needs "
                 "thousands of lookups (the controlled exposure-table workload above) and as the number of funds grows; against probing on "
@@ -536,11 +612,11 @@ def page_data(index: HoldingsIndex, etfs, funds, log):
     if warnings or splits or variants:
         st.subheader("Identifier checks")
         for w in warnings:
-            st.write("•", w, "(within one fund: the smaller security is excluded and counted)")
+            st.markdown(md(f"• {w} (within one fund: the smaller security is excluded and counted)"))
         for t, keys in splits.items():
-            st.write(f"• ticker {t} names different securities across funds; kept apart as: {', '.join(keys)}")
+            st.markdown(md(f"• ticker {t} names different securities across funds; kept apart as: {', '.join(keys)}"))
         for k, names in variants.items():
-            st.write(f"• {k}: spelled differently across funds ({', '.join(sorted(names))}); same security")
+            st.markdown(md(f"• {k}: spelled differently across funds ({', '.join(sorted(names))}); same security"))
     with st.expander("Definitions and conventions", expanded=True):
         st.markdown("""
 - **h(j,i)** — weight of security *i* in ETF *j* = market value / ETF's **total** market value (all rows, including cash). Not renormalised.
@@ -587,11 +663,14 @@ def page_fundamentals(analyzer: PortfolioAnalyzer | None):
                 return
             r, ni = f.revenue, f.net_income
             rows.append({"Ticker": t, "Exposure": analyzer.exposures[t], "CIK": f.cik,
-                         "Fiscal year end": r.end.isoformat() if r else (ni.end.isoformat() if ni else None),
+                         "Revenue FY end": r.end.isoformat() if r else None,
                          "Revenue ($bn)": r.value / 1e9 if r else None, "Revenue YoY": f.revenue_growth,
+                         "Net income FY end": ni.end.isoformat() if ni else None,
                          "Net income ($bn)": ni.value / 1e9 if ni else None, "Net income YoY": f.net_income_growth,
                          "Net margin": f.net_margin, "Filed": (r or ni).filed.isoformat() if (r or ni) else None,
-                         "Filing": f.filing_url(), "Note": f.note})
+                         "Filing": f.filing_url(),
+                         "Note": "; ".join(x for x in (f.note, "revenue and net income are for different fiscal "
+                                                       "years" if f.periods_match is False else "") if x)})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
         "Exposure": st.column_config.NumberColumn(format="percent"),
         "Revenue YoY": st.column_config.NumberColumn(format="percent"),
@@ -600,10 +679,36 @@ def page_fundamentals(analyzer: PortfolioAnalyzer | None):
         "Filing": st.column_config.LinkColumn()})
     st.caption("Blank = not reported or not meaningful (e.g. growth from a prior-year loss, or banks that report no "
                "revenue concept). 'Filed' is when the figure became public. Share classes of one company "
-               "(e.g. GOOGL, GOOG) show the same company figures.")
+               "(e.g. GOOGL, GOOG) show the same company figures. Net margin is shown only when revenue and net "
+               "income cover the same fiscal year. Cached SEC responses (`data/cache/sec`) are never refreshed: "
+               "delete that folder to pick up newer filings.")
 
 
 # --------------------------------------------------------------- main -------
+def _pick(chosen: str, other: str):
+    """Selecting a page in one sidebar group clears the other group."""
+    if st.session_state[chosen] is not None:
+        st.session_state.page = st.session_state[chosen]
+        st.session_state[other] = None
+
+
+def navigation() -> str:
+    """Sidebar navigation: analysis pages, then a separate (collapsed unless
+    in use) Technical evaluation group. The page is kept in the URL."""
+    if "page" not in st.session_state:
+        requested = st.query_params.get("page", PAGES[0])
+        st.session_state.page = requested if requested in PAGES else PAGES[0]
+        st.session_state.nav_main = st.session_state.page if st.session_state.page in ANALYSIS_PAGES else None
+        st.session_state.nav_tech = st.session_state.page if st.session_state.page in TECH_PAGES else None
+    st.radio("Analysis", ANALYSIS_PAGES, key="nav_main", on_change=_pick, args=("nav_main", "nav_tech"))
+    with st.expander("Technical evaluation", expanded=st.session_state.page in TECH_PAGES):
+        st.caption("For the course: how the lookup structure was chosen, its complexity and measured performance.")
+        st.radio("Technical evaluation", TECH_PAGES, key="nav_tech", label_visibility="collapsed",
+                 on_change=_pick, args=("nav_tech", "nav_main"))
+    st.query_params["page"] = st.session_state.page
+    return st.session_state.page
+
+
 def main():
     sig = _data_signature()
     index, etfs, funds, log = load(sig)
@@ -613,10 +718,7 @@ def main():
         st.stop()
     with st.sidebar:
         st.title("ETF Exposure Analyzer")
-        requested = st.query_params.get("page", PAGES[0])
-        page = st.radio("Page", PAGES, label_visibility="collapsed",
-                        index=PAGES.index(requested) if requested in PAGES else 0)
-        st.query_params["page"] = page
+        page = navigation()
         dates = sorted({e.as_of.isoformat() for e in etfs.values()})
         st.caption(f"{index.num_etfs} iShares ETFs · {index.num_records:,} holdings · "
                    f"{index.num_securities:,} securities · as of {', '.join(dates)}")

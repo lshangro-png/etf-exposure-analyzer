@@ -97,3 +97,15 @@ def test_live_client_requires_contact_user_agent(tmp_path, monkeypatch):
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
     with pytest.raises(ValueError, match="SEC_USER_AGENT"):
         FundamentalsClient(tmp_path)
+
+
+def test_revenue_and_net_income_from_different_fiscal_years_are_flagged():
+    from etf_analyzer.fundamentals import Fundamentals
+    rev = AnnualFact(date(2018, 1, 1), date(2018, 12, 31), 100.0, 2018, "10-K", date(2019, 2, 1), "a")
+    ni = AnnualFact(date(2024, 1, 1), date(2024, 12, 31), 10.0, 2024, "10-K", date(2025, 2, 1), "b")
+    f = Fundamentals("X", 1, rev, None, ni, None, "Revenues")
+    assert f.periods_match is False and f.net_margin is None
+    same = Fundamentals("X", 1, rev, None, AnnualFact(rev.start, rev.end, 10.0, 2018, "10-K", rev.filed, "a"),
+                        None, "Revenues")
+    assert same.periods_match is True and same.net_margin == pytest.approx(0.1)
+    assert Fundamentals("X", 1, None, None, ni, None, None).periods_match is None

@@ -153,8 +153,7 @@ def main(quick: bool) -> None:
     summary = {
         "environment": bm.environment(),
         "repeats": repeats, "queries_per_workload": nq, "quick": quick,
-        "real_snapshot": {"E": E, "N": N, "U": U,
-                          "as_of": sorted({e.as_of.isoformat() for e in etfs.values()})},
+        "real_snapshot": bm.snapshot_description(full_index),
         "real_full": {"build_seconds": build, "per_query_seconds": per_q,
                       "break_even_queries_vs_probe": break_even(per_q["probe"]),
                       "break_even_queries_vs_scan": break_even(per_q["scan"])},

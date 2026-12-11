@@ -21,10 +21,10 @@ def portfolio_insights(r: ConcentrationReport, largest_via: int) -> list[str]:
     out = []
     repeats = r.position_records - r.distinct_securities
     if repeats > 0:
-        out.append(f"{repeats:,} of your {r.position_records:,} ETF positions are the same stock held "
+        out.append(f"{repeats:,} of your {r.position_records:,} ETF positions are the same security held "
                    "again through another ETF, so you own fewer different companies than the fund "
                    "count suggests.")
-    out.append(f"Your money is spread like {r.effective_n:.1f} equally weighted stocks "
+    out.append(f"Your money is spread like {r.effective_n:.1f} equally weighted securities "
                f"(effective holdings), even though you hold {r.distinct_securities:,}.")
     if r.best_single_fund_effective_n > 0:
         if r.effective_n < r.best_single_fund_effective_n - 0.05:
@@ -36,7 +36,7 @@ def portfolio_insights(r: ConcentrationReport, largest_via: int) -> list[str]:
                        f"(best: {r.best_single_fund_effective_n:.1f}).")
     if r.largest_security[0]:
         via = f", held through {largest_via} of your ETFs" if largest_via > 1 else ""
-        out.append(f"Your 10 largest stocks are {_pct(r.top[10])} of the portfolio; the largest, "
+        out.append(f"Your 10 largest securities are {_pct(r.top[10])} of the portfolio; the largest, "
                    f"{r.largest_security[0]}, is {_pct(r.largest_security[1], 2)}{via}.")
     return out
 
@@ -48,23 +48,23 @@ def overlap_insight(r: OverlapResult) -> str:
         return f"{a} compared with itself overlaps completely."
     if r.common == 0:
         return f"{a} and {b} have no holdings in common."
-    text = (f"{a} and {b} share {r.common:,} stock{'' if r.common == 1 else 's'}: {_pct(r.jaccard)} of all the names in either fund, "
+    text = (f"{a} and {b} share {r.common:,} securit{'y' if r.common == 1 else 'ies'}: {_pct(r.jaccard)} of all the names in either fund, "
             f"but {_pct(r.weighted_overlap)} of the money.")
     if r.weighted_overlap >= 0.5 > r.jaccard:
-        text += " The shared stocks are the big ones, so owning both adds little diversification."
+        text += " The shared securities are the big ones, so owning both adds little diversification."
     elif r.weighted_overlap < 0.2:
-        text += " Most of their money is in different stocks."
+        text += " Most of their money is in different securities."
     return text
 
 
 def comparison_insight(a: ConcentrationReport, b: ConcentrationReport) -> str:
-    """One sentence comparing breadth (number of stocks) with effective holdings."""
+    """One sentence comparing breadth (number of securities) with effective holdings."""
     if a.distinct_securities == b.distinct_securities:
         more, fewer, m, f = ("A", "B", a, b) if a.effective_n >= b.effective_n else ("B", "A", b, a)
-        return (f"Both hold {a.distinct_securities:,} stocks; Portfolio {more} spreads its money more "
+        return (f"Both hold {a.distinct_securities:,} securities; Portfolio {more} spreads its money more "
                 f"evenly ({m.effective_n:.1f} vs {f.effective_n:.1f} effective holdings).")
     more, fewer, m, f = ("A", "B", a, b) if a.distinct_securities > b.distinct_securities else ("B", "A", b, a)
     verdict = "but has fewer" if m.effective_n < f.effective_n else "and has more"
-    return (f"Portfolio {more} holds more stocks ({m.distinct_securities:,} vs {f.distinct_securities:,}) "
+    return (f"Portfolio {more} holds more securities ({m.distinct_securities:,} vs {f.distinct_securities:,}) "
             f"{verdict} effective holdings ({m.effective_n:.1f} vs {f.effective_n:.1f}) "
             f"than Portfolio {fewer}.")
