@@ -79,6 +79,17 @@ I used ChatGPT for project planning, technical discussions, and code review, and
 
 **Reason:** I wanted the interface to feel like a real product while keeping the algorithm justification and evaluation evidence the course requires. The full test suite passed (189 tests).
 
+## Session 8 — Final Test Hardening and Verification
+
+**Date:** 2026-12-11  
+**Tool:** Claude Code (Claude Opus 5.5)
+
+**Task:** Remove snapshot-specific assumptions from the real-data tests, explain the exceptional update costs below the complexity table, and verify a clean clone with freshly downloaded holdings.
+
+**Kept / Changed:** Retained the product design, financial analytics and real-data validation. The benchmark-warning test now uses controlled matching and mismatching snapshots; the Stock Lookup and identity tests read tickers and splits from whatever snapshot is loaded, while ADRO-specific behaviour stays in fixtures. A clean clone with the newer 2026-12-10 holdings passed all 191 tests and showed the benchmark-dataset warning as intended.
+
+**Reason:** A later download can legitimately differ from the saved data, so the tests should check the rules rather than one day's holdings.
+
 ---
 
 The core financial calculations use deterministic Python algorithms and do not rely on an LLM API.

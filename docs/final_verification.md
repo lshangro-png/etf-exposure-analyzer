@@ -52,6 +52,23 @@ Technical evaluation sections), and `docs/screenshots/` were recaptured.
 The clean-clone and GitHub Actions results above refer to the earlier
 commits; CI runs again on the next push.
 
+## Clean clone with a newer download (2026-12-11)
+
+Clone of candidate commit `4518f63` into an empty folder, fresh venv
+(Python 3.13.9), `pip install -r requirements.txt`:
+
+| Step | Result |
+|---|---|
+| `python -m pytest` before downloading | 169 passed, 22 skipped |
+| `python scripts/fetch_holdings.py` | 18 files, all **as of 2026-12-10** (a newer snapshot than the committed 2026-12-07 log) |
+| `python scripts/load_summary.py` | 13,166 equity holdings across 18 ETFs; 3,031 tickers, 3,032 securities; ADRO still split (shares vs CVR); new warning: IWD recomputed weights differ from reported ones by up to 0.0052 pp (tolerance 0.0051 pp; reported as a warning, not an error) |
+| `python -m pytest` | **191 passed**, 0 failed, 0 skipped |
+| `streamlit run app.py`, Algorithm Benchmark | the saved results (2026-12-07) were flagged: "holding records: benchmark 13171, loaded 13166; holdings dates: benchmark ['2026-12-07'], loaded ['2026-12-10']" |
+| `python scripts/run_benchmark.py --quick`, then reload | warning gone; dataset line shows 13,166 records as of 2026-12-10; inverted 0.23 µs, probe 1.94 µs, scan 498 µs per lookup; exposure table (default) 2.44 / 5.91 / 1,141 ms |
+
+The committed `results/` and SPEC numbers still describe the 2026-12-07
+snapshot; the quick run above changed only the clone.
+
 ## Development environment checks
 
 - Full benchmark (`python scripts/run_benchmark.py`, 7 repeats) regenerated
