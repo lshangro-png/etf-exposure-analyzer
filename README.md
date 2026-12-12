@@ -150,6 +150,3 @@ Not investment advice.
 ## More documentation
 
 - [`docs/final_verification.md`](docs/final_verification.md) — fresh-clone verification log
-- [`docs/video_script.md`](docs/video_script.md) — demo script for the course video
-- [`docs/self_assessment.md`](docs/self_assessment.md) — rubric self-assessment
-- [`docs/technical_guide_zh.md`](docs/technical_guide_zh.md) — technical walkthrough (Chinese)
